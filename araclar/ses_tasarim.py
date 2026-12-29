@@ -603,62 +603,86 @@ def _arguman_ayristir(argv: list[str]) -> argparse.Namespace:
         "--cikti",
         dest="cikti_yolu",
         default=None,
-        help="İsteğe bağlı çıkış WAV yolu (varsayılan: public/ses/<id>.wav).",
+        help="İsteğe bağlı çıkış WAV yolu (varsayılan: public/ses/miks/<id>.wav).",
     )
     return parser.parse_args(argv)
+
+
+def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None) -> dict[str, Any]:
+    """Video ses planını (ses.esit.json varsa öncelikli) okur, doğrular ve tohumları üretir."""
+    json_yolu = PROJE_KOKU / "src" / "videolar" / video_id / "ses.json"
+    esit = json_yolu.with_name("ses.esit.json")  # araclar/esitle.py yazar
+    if esit.is_file():
+        json_yolu = esit
+    if not json_yolu.is_file():
+        raise FileNotFoundError(f"Ses tanım dosyası bulunamadı: {json_yolu}")
+
+    veri: dict[str, Any] = json.loads(json_yolu.read_text(encoding="utf-8"))
+    sure_sn = float(veri["sureSn"])
+    bpm = float(veri["bpm"])
+    tarz = str(veri["tarz"]).strip().lower()
+    olaylar = yazi_ses.ac(list(veri.get("olaylar", [])))
+
+    ham_kaynak = (
+        efekt_kaynak
+        if efekt_kaynak is not None
+        else veri.get("efektKaynak", "kutuphane" if video_id in ESKI_VIDEOLAR else "earshot")
+    )
+    kaynak = _kaynak_dogrula(ham_kaynak)
+
+    katalog = _earshot_katalog_oku() if kaynak == "earshot" else None
+    olaylar = _hiza_uygula(olaylar, kaynak, katalog)
+
+    if seslendirmeli:
+        olaylar = _seyrelt(olaylar)
+
+    if sure_sn <= 0.0:
+        raise ValueError(f"sureSn pozitif olmalı: {sure_sn}")
+    if bpm <= 0.0:
+        raise ValueError(f"bpm pozitif olmalı: {bpm}")
+    if tarz not in TARZ_ADLARI:
+        raise ValueError(f"Bilinmeyen tarz: '{tarz}'. Geçerli tarzlar: {', '.join(TARZ_ADLARI)}")
+
+    # Deterministik tohum (video kimliği + tarz + bpm)
+    ozet = hashlib.sha256(f"{video_id}|{tarz}|{bpm:.3f}".encode("utf-8")).digest()
+    ana_tohum = np.random.SeedSequence(int.from_bytes(ozet[:8], "little"))
+    tohum_muzik, tohum_efekt = ana_tohum.spawn(2)
+
+    return {
+        "veri": veri,
+        "olaylar": olaylar,
+        "kaynak": kaynak,
+        "katalog": katalog,
+        "tohum_muzik": tohum_muzik,
+        "tohum_efekt": tohum_efekt,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
     utf8_konsol()
     args = _arguman_ayristir(sys.argv[1:] if argv is None else argv)
     video_id = str(args.id)
-    json_yolu = PROJE_KOKU / "src" / "videolar" / video_id / "ses.json"
-    esit = json_yolu.with_name("ses.esit.json")  # araclar/esitle.py yazar
-    if esit.is_file():
-        json_yolu = esit
 
     try:
-        if not json_yolu.is_file():
-            raise FileNotFoundError(f"Ses tanım dosyası bulunamadı: {json_yolu}")
-
-        veri: dict[str, Any] = json.loads(json_yolu.read_text(encoding="utf-8"))
+        plan = plan_oku(video_id, bool(args.ses_yolu), args.efekt_kaynak)
+        veri = plan["veri"]
         sure_sn = float(veri["sureSn"])
         bpm = float(veri["bpm"])
         tarz = str(veri["tarz"]).strip().lower()
         bolumler = list(veri.get("bolumler", []))
         sus = list(veri.get("sus", []))
-        olaylar = yazi_ses.ac(list(veri.get("olaylar", [])))
+        olaylar = plan["olaylar"]
+        efekt_kaynak = plan["kaynak"]
+        katalog = plan["katalog"]
+        tohum_muzik = plan["tohum_muzik"]
+        tohum_efekt = plan["tohum_efekt"]
 
-        ham_kaynak = (
-            args.efekt_kaynak
-            if args.efekt_kaynak is not None
-            else veri.get("efektKaynak", "kutuphane" if video_id in ESKI_VIDEOLAR else "earshot")
-        )
-        efekt_kaynak = _kaynak_dogrula(ham_kaynak)
         if efekt_kaynak == "kutuphane":
             print("Efekt kaynağı: kutuphane (ElevenLabs; ücretsiz planda ticari hak yok)")
         else:
             print("Efekt kaynağı: earshot")
 
-        katalog = _earshot_katalog_oku() if efekt_kaynak == "earshot" else None
-        olaylar = _hiza_uygula(olaylar, efekt_kaynak, katalog)
-
-        if args.ses_yolu:
-            olaylar = _seyrelt(olaylar)
-
-        if sure_sn <= 0.0:
-            raise ValueError(f"sureSn pozitif olmalı: {sure_sn}")
-        if bpm <= 0.0:
-            raise ValueError(f"bpm pozitif olmalı: {bpm}")
-        if tarz not in TARZ_ADLARI:
-            raise ValueError(f"Bilinmeyen tarz: '{tarz}'. Geçerli tarzlar: {', '.join(TARZ_ADLARI)}")
-
         toplam_ornek = int(round(sure_sn * ORNEK_HIZI))
-
-        # Deterministik tohum (video kimliği + tarz + bpm)
-        ozet = hashlib.sha256(f"{video_id}|{tarz}|{bpm:.3f}".encode("utf-8")).digest()
-        ana_tohum = np.random.SeedSequence(int.from_bytes(ozet[:8], "little"))
-        tohum_muzik, tohum_efekt = ana_tohum.spawn(2)
 
         # 1) Efekt kanalı (bilinmeyen efekt varsa erken hata verir)
         efekt_kanali = _olaylari_yerlestir(
@@ -711,7 +735,7 @@ def main(argv: list[str] | None = None) -> int:
         cikti_yolu = (
             Path(args.cikti_yolu)
             if args.cikti_yolu
-            else PROJE_KOKU / "public" / "ses" / f"{video_id}.wav"
+            else PROJE_KOKU / "public" / "ses" / "miks" / f"{video_id}.wav"
         )
         wav_yaz(cikti_yolu, miks, sr=ORNEK_HIZI, bit=16)
 

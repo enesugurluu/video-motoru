@@ -239,7 +239,7 @@ def isle(im: Image.Image, tur: str) -> Image.Image:
 
 
 def _kayit_yolu(kok: Path) -> Path:
-    return kok / "src/kit/arsiv.json"
+    return kok / "public/arsiv/arsiv.json"
 
 
 def kayit_oku(kok: Path = PROJE_KOKU) -> dict[str, dict]:

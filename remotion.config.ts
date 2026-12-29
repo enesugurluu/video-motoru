@@ -13,3 +13,5 @@ if (chrome) {
   Config.setChromeMode('chrome-for-testing');
 }
 Config.setConcurrency(10);
+// İçerik klasörü dizin bağlantısıyla gelir (araclar/icerik.py): dosyalar gerçek yerinden değil src/ içindeki yerinden çözülsün.
+Config.overrideWebpackConfig((c) => ({...c, resolve: {...c.resolve, symlinks: false}}));

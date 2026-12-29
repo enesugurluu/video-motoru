@@ -15,6 +15,7 @@ Dikey kısa videoları (Reels, Shorts, TikTok; 1080×1920, 30 fps) koddan ürete
 - **Denetim:** taşan, okunmayan ya da kapanan yazıyı render öncesinde bulur.
 - **Storyboard:** kod yazmadan önce sahneleri durağan kare olarak gösterir.
 - **Arşiv görseli:** Wikimedia Commons'tan lisansını denetleyerek görsel alır, künyesini yazar.
+- **Kâğıt ve baskı:** fotoğrafa gazete noktası, gravür çizgisi ya da iki renkli afiş görünümü verir; kâğıdı yırtar.
 
 ## Gerekenler
 
@@ -59,13 +60,19 @@ npm run studyo
 
 ## Kendi videon
 
-1. `src/videolar/ornek` klasörünü `src/videolar/<ad>` olarak kopyala.
+1. Örnekten yeni bir video aç: `npm run icerik -- yeni <ad>`. Klasörü `src/videolar/<ad>` olur.
 2. Sahneleri `Video.tsx`, süreyi `esitleme.json`, müzik ve efektleri `ses.json` içinde değiştir.
 3. Yukarıdaki iki komutu kendi adınla çalıştır. Video listeye kendiliğinden eklenir.
 
 Seslendirme, altyazı, storyboard ve bütün araçlar: [KULLANIM.md](KULLANIM.md).
 
-Kendi videoların, seslerin ve çıktıların `.gitignore` sayesinde depoya girmez.
+Kendi videoların, seslerin ve çıktıların `.gitignore` sayesinde depoya girmez. Bunları motordan ayrı bir klasörde tutmak istersen:
+
+```powershell
+npm run icerik -- bagla D:\Videolarim
+```
+
+Bütün komutlar aynı kalır; dosyalar o klasörde durur.
 
 ## Lisans
 

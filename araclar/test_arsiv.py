@@ -216,8 +216,8 @@ class TestKomutlar(unittest.TestCase):
     def setUp(self) -> None:
         self._gecici = tempfile.TemporaryDirectory()
         self.kok = Path(self._gecici.name)
-        (self.kok / "src/kit").mkdir(parents=True)
-        (self.kok / "src/kit/arsiv.json").write_text("{}\n", "utf-8")
+        (self.kok / "public/arsiv").mkdir(parents=True)
+        (self.kok / "public/arsiv/arsiv.json").write_text("{}\n", "utf-8")
 
     def tearDown(self) -> None:
         self._gecici.cleanup()

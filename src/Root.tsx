@@ -30,7 +30,7 @@ export const RemotionRoot: React.FC = () => (
         <>
           <Zaman capa={es.capa}><Video /></Zaman>
           {al ? <Altyazi veri={al} /> : null}
-          {sesli ? <Audio src={staticFile(`ses/${id}.wav`)} /> : null}
+          {sesli ? <Audio src={staticFile(`ses/miks/${id}.wav`)} /> : null}
           <Denetim acik={denetle === true} />
         </>
       );

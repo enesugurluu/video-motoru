@@ -1,6 +1,7 @@
 import React, {useId} from 'react';
 import {Img, staticFile} from 'remotion';
-import KAYIT from './arsiv.json';
+import KAYIT from '../../public/arsiv/arsiv.json';
+import {baskiEfektleri, type BaskiTuru} from './baski';
 import {TON, vurguTon, type NesneKaydi, type NesneOrtak} from './nesne/ortak';
 import {E, FONT, KESIK_ACI, R, ilerle, karis, rast} from './temel';
 
@@ -25,14 +26,17 @@ export const oranBul = (ad: string, o: Odak) => {
   return (k.en * o[2]) / (k.boy * o[3]);
 };
 
-/** Gri görseli odağa kırpar; çarpma karışımıyla açık yerleri kâğıt, koyu yerleri mürekkep yapar. */
-export const Baski: React.FC<{ad: string; odak: Odak; g: number; h: number; zemin: string; yakin?: number}> = ({ad, odak: [x, y, w, b], g, h, zemin, yakin = 1}) => (
+/** Gri görseli odağa kırpar; çarpma karışımıyla açık yerleri kâğıt, koyu yerleri mürekkep yapar. baski verilmezse görsel olduğu gibi kalır. */
+export const Baski: React.FC<{ad: string; odak: Odak; g: number; h: number; zemin: string; yakin?: number; baski?: BaskiTuru; tram?: number}> = ({ad, odak: [x, y, w, b], g, h, zemin, yakin = 1, baski, tram}) => (
   <div style={{position: 'absolute', inset: 0, backgroundColor: zemin, isolation: 'isolate', overflow: 'hidden'}}>
     <div style={{position: 'absolute', inset: 0, transform: `scale(${yakin})`, mixBlendMode: 'multiply'}}>
-      <Img src={staticFile(kayitBul(ad).dosya)} style={{position: 'absolute', width: g / w, height: h / b, left: (-x * g) / w, top: (-y * h) / b, maxWidth: 'none'}} />
+      <Img src={staticFile(kayitBul(ad).dosya)} {...(baski ? {width: Math.round(g / w), height: Math.round(h / b), effects: baskiEfektleri(baski, tram)} : {})} style={{position: 'absolute', width: g / w, height: h / b, left: (-x * g) / w, top: (-y * h) / b, maxWidth: 'none'}} />
     </div>
   </div>
 );
+
+/** Fotoğrafın açık yerlerinin rengi. İki tonlu baskıda vurgu tam renktir. */
+export const fotoZemin = (ton: 'kagit' | 'vurgu', vurgu: string, baski?: BaskiTuru) => (ton !== 'vurgu' ? TON.kagitAcik : baski === 'ikiton' ? vurgu : vurguTon(vurgu).acik);
 
 /** Makasla kesilmiş, hafif düzensiz dörtgen (yüzde). Aynı ad hep aynı kesiği verir. */
 const makas = (ad: string) => {
@@ -75,10 +79,14 @@ export const ArsivFoto: React.FC<ArsivOrtak & {
   /** Açık yerlerin rengi. */
   ton?: 'kagit' | 'vurgu';
   bant?: boolean;
-}> = ({ad, genislik = 700, vurgu = R.kirmizi, p = 1, t = 0, style, odak = TAM, kesim, ton = 'kagit', bant = true, temsili, kunyeRenk, kunye}) => {
+  /** Baskı görünümü: gazete noktası, gravür çizgisi ya da iki tonlu afiş. */
+  baski?: BaskiTuru;
+  /** Nokta ya da çizgi aralığı, piksel (6..40). */
+  tram?: number;
+}> = ({ad, genislik = 700, vurgu = R.kirmizi, p = 1, t = 0, style, odak = TAM, kesim, ton = 'kagit', bant = true, baski, tram, temsili, kunyeRenk, kunye}) => {
   const g = genislik;
   const h = g / oranBul(ad, odak);
-  const zemin = ton === 'vurgu' ? vurguTon(vurgu).acik : TON.kagitAcik;
+  const zemin = fotoZemin(ton, vurgu, baski);
   const yakin = 1 + Math.min(0.08, t * 0.012);
   const kesikYol = kesim ? `polygon(${kesim.map(([x, y]) => `${x * 100}% ${y * 100}%`).join(',')})` : makas(ad);
   const pay = kesim ? 0 : FOTO_PAY;
@@ -101,7 +109,7 @@ export const ArsivFoto: React.FC<ArsivOrtak & {
         </>
       )}
       <div style={{position: 'absolute', inset: pay, clipPath: kesim ? kesikYol : undefined, overflow: 'hidden'}}>
-        <Baski ad={ad} odak={odak} g={g - 2 * pay} h={h - 2 * pay} zemin={zemin} yakin={yakin} />
+        <Baski ad={ad} odak={odak} g={g - 2 * pay} h={h - 2 * pay} zemin={zemin} yakin={yakin} baski={baski} tram={tram} />
       </div>
     </>
   );
@@ -187,8 +195,8 @@ const ORTAK_OZELLIK = {
 export const ARSIV: Record<string, NesneKaydi> = {
   ArsivFoto: {
     Bilesen: ArsivFoto, oran: 0.8, oranBul: oran, aciklama: 'Kesilip yapıştırılmış gerçek arşiv fotoğrafı',
-    ozellikler: {...ORTAK_OZELLIK, kesim: 'nesneyi ayıran makas yolu [[x, y], ...] 0..1', ton: "'kagit' | 'vurgu'", bant: 'köşe bantları'},
-    ornekler: ilk('foto') ? [{ad: ilk('foto')}, {ad: ilk('foto'), ton: 'vurgu', bant: false}] : [],
+    ozellikler: {...ORTAK_OZELLIK, kesim: 'nesneyi ayıran makas yolu [[x, y], ...] 0..1', ton: "'kagit' | 'vurgu'", bant: 'köşe bantları', baski: "'nokta' | 'cizgi' | 'ikiton'", tram: 'nokta ya da çizgi aralığı, piksel 6..40'},
+    ornekler: ilk('foto') ? [{ad: ilk('foto')}, {ad: ilk('foto'), ton: 'vurgu', bant: false}, {ad: ilk('foto'), baski: 'nokta'}, {ad: ilk('foto'), baski: 'ikiton', ton: 'vurgu'}] : [],
   },
   ArsivBelge: {
     Bilesen: ArsivBelge, oran: 0.8, oranBul: oran, aciklama: 'Üstü işaretlenebilen gerçek belge',

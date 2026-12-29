@@ -1,9 +1,10 @@
 import React, {createContext, useContext} from 'react';
 import {AbsoluteFill, useVideoConfig} from 'remotion';
-import {ArsivFoto, Baski, FOTO_PAY, oranBul, type Odak} from './arsiv';
+import {ArsivFoto, Baski, FOTO_PAY, fotoZemin, oranBul, type Odak} from './arsiv';
+import type {BaskiTuru} from './baski';
 import {sarsinti} from './bilesen';
 import {EN_YAKIN, kameraHali, katmanDonusumu, mesafe, sakin, type DerinKare, type KameraHali} from './derinlik-hesap';
-import {TON, vurguTon} from './nesne/ortak';
+import {TON} from './nesne/ortak';
 import {BOY, EN, R, useSn} from './temel';
 
 export {sakin, type DerinKare} from './derinlik-hesap';
@@ -57,8 +58,10 @@ export const DerinFoto: React.FC<{
   u?: number; aci?: number; odak?: Odak; vurgu?: string; ton?: 'kagit' | 'vurgu'; delik?: string;
   /** Figürün kâğıt konturu, piksel. */
   kontur?: number;
+  /** Fotoğrafın ve figürlerin baskı görünümü; ArsivFoto ile aynı. */
+  baski?: BaskiTuru; tram?: number;
   bant?: boolean; temsili?: boolean; kunye?: boolean; kunyeRenk?: string;
-}> = ({ad, x, y, genislik: g, figurler, u = 1, aci = 0, odak = [0, 0, 1, 1], vurgu = R.kirmizi, ton = 'kagit', delik = vurgu, kontur = 7, ...foto}) => {
+}> = ({ad, x, y, genislik: g, figurler, u = 1, aci = 0, odak = [0, 0, 1, 1], vurgu = R.kirmizi, ton = 'kagit', delik = vurgu, kontur = 7, baski, tram, ...foto}) => {
   const h = g / oranBul(ad, odak);
   const [ig, ih] = [g - 2 * FOTO_PAY, h - 2 * FOTO_PAY];
   const kutu: React.CSSProperties = {position: 'absolute', left: x, top: y, width: g, height: h, transform: `rotate(${aci}deg)`};
@@ -68,7 +71,7 @@ export const DerinFoto: React.FC<{
     <>
       <Katman u={u}>
         <div style={kutu}>
-          <ArsivFoto ad={ad} genislik={g} odak={odak} vurgu={vurgu} ton={ton} {...foto} />
+          <ArsivFoto ad={ad} genislik={g} odak={odak} vurgu={vurgu} ton={ton} baski={baski} tram={tram} {...foto} />
           <svg width={ig} height={ih} style={{...ic, overflow: 'visible'}}>{figurler.map((f, i) => <polygon key={i} points={yol(f)} fill={delik} />)}</svg>
         </div>
       </Katman>
@@ -79,7 +82,7 @@ export const DerinFoto: React.FC<{
               <polygon points={yol(f)} fill={TON.kagitAcik} stroke={TON.kagitAcik} strokeWidth={kontur * 2} strokeLinejoin="round" />
             </svg>
             <div style={{...ic, clipPath: `polygon(${f.yol.map(([a, b]) => `${a * 100}% ${b * 100}%`).join(',')})`}}>
-              <Baski ad={ad} odak={odak} g={ig} h={ih} zemin={ton === 'vurgu' ? vurguTon(vurgu).acik : TON.kagitAcik} />
+              <Baski ad={ad} odak={odak} g={ig} h={ih} zemin={fotoZemin(ton, vurgu, baski)} baski={baski} tram={tram} />
             </div>
           </div>
         </Katman>

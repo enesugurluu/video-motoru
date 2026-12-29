@@ -9,14 +9,17 @@
     "studyo": "node node_modules/@remotion/cli/remotion-cli.js studio",
     "r": "node node_modules/@remotion/cli/remotion-cli.js",
     "tip": "tsc --noEmit",
+    "icerik": ".venv\\Scripts\\python -X utf8 araclar/icerik.py",
     "parca": ".venv\\Scripts\\python -X utf8 araclar/parca.py",
     "altyazi": ".venv\\Scripts\\python -X utf8 araclar/altyazi_sayfa.py --ac",
     "storyboard": ".venv\\Scripts\\python -X utf8 araclar/storyboard.py",
     "arsiv": ".venv\\Scripts\\python -X utf8 araclar/arsiv.py",
     "ses": ".venv\\Scripts\\python -X utf8 araclar/ses_tasarim.py",
+    "olc": ".venv\\Scripts\\python -X utf8 araclar/ses_olc.py",
+    "ses-oneri": ".venv\\Scripts\\python -X utf8 araclar/ses_oneri.py",
     "efekt": ".venv-earshot\\Scripts\\python -X utf8 araclar/earshot_uret.py",
     "denetle": ".venv\\Scripts\\python -X utf8 araclar/gorsel_denetle.py",
-    "test": ".venv\\Scripts\\python -X utf8 -m unittest araclar/test_parca.py araclar/test_altyazi.py araclar/test_altyazi_sayfa.py araclar/test_storyboard.py araclar/test_gorsel_denetle.py araclar/test_arsiv.py araclar/test_earshot_uret.py araclar/test_ses_tasarim.py araclar/test_yazi_ses.py && node --test araclar/test_derinlik.mjs araclar/test_gecis.mjs araclar/test_yazi.mjs"
+    "test": ".venv\\Scripts\\python -X utf8 -m unittest araclar/test_parca.py araclar/test_altyazi.py araclar/test_altyazi_sayfa.py araclar/test_storyboard.py araclar/test_gorsel_denetle.py araclar/test_arsiv.py araclar/test_earshot_uret.py araclar/test_ses_tasarim.py araclar/test_yazi_ses.py araclar/test_icerik.py araclar/test_ses_olc.py araclar/test_ses_oneri.py && node --test araclar/test_derinlik.mjs araclar/test_gecis.mjs araclar/test_yazi.mjs araclar/test_baski.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "6.0.1",
@@ -27,6 +30,7 @@
     "@fontsource/oswald": "6.0.1",
     "@remotion/captions": "4.0.552",
     "@remotion/cli": "4.0.552",
+    "@remotion/effects": "4.0.552",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",

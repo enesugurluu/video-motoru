@@ -13,7 +13,21 @@ Komutlar depo klasöründe, PowerShell'de çalıştırılır. `<ad>` videonun kl
 | `seslendirme/<ad>.mp3`, `<ad>.zaman.json` | Seslendirme ve sözcük zamanları (isteğe bağlı) |
 | `altyazi/<ad>.txt` | Altyazı metni (araç oluşturur) |
 | `senaryolar/<ad>.sahne.json` | Storyboard (isteğe bağlı) |
+| `public/ses/miks/<ad>.wav` | Üretilen ses miksi |
 | `cikti/` | Bitmiş videolar ve raporlar |
+
+## İçeriği ayrı klasörde tutmak
+
+| İş | Komut |
+|---|---|
+| İçeriği taşı ve bağla | `npm run icerik -- bagla D:\Videolarim` |
+| Yeni video aç | `npm run icerik -- yeni <ad>` |
+| Bağlantıları gör | `npm run icerik -- durum` |
+
+- Tablodaki yerler motorda dizin bağlantısı olur; komutlar ve kod aynı yolları kullanır, dosyalar içerik klasöründedir.
+- Videoyu elle `src/videolar/` içine açtıysan `npm run icerik -- bagla` onu da taşır. Var olan dosyanın üstüne yazmaz; çakışma varsa hiçbir şeyi taşımaz.
+- Videoların ortak kullandığı kod içerik klasöründe `kod/<ad>/` içine konur, motorda `src/<ad>/` olarak görünür.
+- İçerik klasörünü taşırsan ya da adını değiştirirsen bağlantılar kopar. Eski yerine geri al ya da motordaki bağlantı klasörlerini `cmd /c rmdir <klasör>` ile kaldırıp (yalnız bağlantıyı siler, dosyalara dokunmaz) `bagla` komutunu yeni yerle çalıştır.
 
 ## Sahneler
 
@@ -69,6 +83,24 @@ Komutlar depo klasöründe, PowerShell'de çalıştırılır. `<ad>` videonun kl
 | Yeni miksi bitmiş videoya koy | `npm run parca -- ses <ad>` |
 
 Kendi müziğini kullanmak için `public/ses/muzik/<ad>.wav` koy.
+
+## Ses ölçümü ve eşitleme
+
+`npm run olc -- <ad>` bir videoyu, `npm run olc -- hepsi` bütün videoları ölçer. `parca -- ses` ve `parca -- tam` sonunda kendiliğinden çalışır; yalnız uyarır, render'ı durdurmaz. Ayrıntılı rapor: `cikti/denetim/<ad>/ses.md`.
+
+| Ölçüm | Neye bakar |
+|---|---|
+| Videodaki ses | MP4'ün sesi mikse göre kaymış mı, eski miks mi kalmış, süresi görüntüye uyuyor mu |
+| Efektlerin yeri | `ses.json` içindeki her efekt mikste yazılan anda mı |
+| Görüntü ile uyum | Görüntüdeki hareketler efektlerle aynı anda mı |
+| Yazı hareketi ile uyum | `Video.tsx` içindeki `HareketliYazi` anı ile `ses.json` içindeki `yazi` anı aynı mı |
+| Düzey | Ses yüksekliği (-14 LUFS), gerçek tepe, tek hoparlörde kayıp |
+
+- `HATA` düzeltilmeli; altında çözecek komut yazar. `UYARI` için dinleyip karar ver.
+- "Müziğin altında kaldığı için ölçülemedi": efekt mikste güvenle seçilemedi. Hata değildir.
+- "Karar verilemedi": görüntüde karşılaştırmaya yetecek belirgin hareket yok. Uyum iyi ya da kötü demek değildir.
+- `npm run ses-oneri -- <ad>` efektleri yazı hareketlerine ve sahne başlarına eşitleyecek zamanları gösterir. Sonuna `--yaz` eklersen yedek alıp yalnız o sayıları `ses.json` içinde değiştirir ve sıradaki komutları yazar.
+- Ölçüm sesin güzel olduğunu göstermez; son karar kulağının.
 
 ## Seslendirme
 
@@ -167,6 +199,32 @@ npm run arsiv -- kunye <ad>
 ```
 
 `al` önce lisansı ve boyutu gösterir; indirmek için `--onayla` ekle. Kodda adıyla kullanılır: `<ArsivFoto ad="lunapark" …/>`, `<ArsivBelge …/>`, `<DerinFoto …/>`. Künye satırını videonun açıklamasına koy.
+
+## Kâğıt ve baskı efektleri
+
+Arşiv fotoğrafına baskı görünümü vermek için `baski` yaz; `ArsivFoto` ve `DerinFoto` alır:
+
+```tsx
+<ArsivFoto ad="lunapark" genislik={900} baski="nokta" />
+<ArsivFoto ad="lunapark" genislik={900} baski="ikiton" ton="vurgu" vurgu={R.sari} />
+```
+
+- `nokta`: gazete tramı. `cizgi`: gravür çizgisi. `ikiton`: iki renkli afiş; `ton="vurgu"` ile zemin vurgu rengi olur.
+- `tram`: nokta ya da çizgi aralığı, 6 ile 40 piksel arası. Küçük fotoğrafta küçük tut, yoksa yüzler seçilmez.
+
+Fotoğrafı, belgeyi ya da nesneyi yırtmak için `Kagit` ile sar:
+
+```tsx
+<Kagit genislik={900} yukseklik={720} yirt={ilerle(t, 2, 0.9)}>
+  <ArsivFoto ad="lunapark" genislik={900} />
+</Kagit>
+```
+
+- `yirt`: 0 sağlam, 0.5 boydan boya yırtık, 1 parçalar iki yana açılmış. Parçalar kendiliğinden kaybolmaz, sahneyi orada bitir.
+- `yirtAci`: 0 yukarıdan aşağı, 90 yandan yırtar.
+- `puruz`: elle koparılmış kenar, piksel (14 iyi durur). Kenardan bu kadar yer; yazıyı içeride tut.
+
+`Kagit` Chrome 149 ya da üstünü ister. Render bunu kendisi açar; Studio'da görünmezse `chrome://flags/#canvas-draw-element` ayarını aç.
 
 ## Efekt seslerini değiştirmek
 

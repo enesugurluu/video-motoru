@@ -116,20 +116,13 @@ def ifade_coz(metin: str, adlar: dict[str, float] | None = None) -> float:
     return _yuru(agac)
 
 
-def sahneleri_oku(vid: str) -> tuple[int, list[tuple[int, int]]]:
-    """Video toplam karesini ve her sahnenin [bas, son_haric) video kare aralığını döndürür."""
-    klasor = PROJE_KOKU / "src/videolar" / vid
-    es_yol = klasor / "esitleme.json"
+def sabitleri_oku(klasor: Path) -> dict[str, float]:
+    """Video klasöründeki .tsx dosyalarından sayısal const sabitlerini çözer."""
     vid_yol = klasor / "Video.tsx"
-    if not es_yol.is_file() or not vid_yol.is_file():
-        raise ParcaHata(f"Video dosyaları bulunamadı: {klasor}")
-
-    es = json.loads(es_yol.read_text("utf-8"))
-    toplam = math.floor(float(es["sureSn"]) * FPS + 0.5)
-    sahne_t, video_t = zip(*genislet(es["capa"]))
-
     ham_sabit: dict[str, str] = {}
-    dosyalar = sorted(p for p in klasor.glob("*.tsx") if p.name != "Video.tsx") + [vid_yol]
+    dosyalar = sorted(p for p in klasor.glob("*.tsx") if p.name != "Video.tsx")
+    if vid_yol.is_file():
+        dosyalar.append(vid_yol)
     for p in dosyalar:
         for m in re.finditer(r"^(?:export\s+)?const\s+([A-Za-z_]\w*)(?:\s*:\s*number)?\s*=\s*([^;\n]+);", p.read_text("utf-8"), re.M):
             ham_sabit[m.group(1)] = m.group(2).strip()
@@ -147,6 +140,21 @@ def sahneleri_oku(vid: str) -> tuple[int, list[tuple[int, int]]]:
                 pass
         if not ilerledi:
             break
+    return sabitler
+
+
+def sahneleri_oku(vid: str) -> tuple[int, list[tuple[int, int]]]:
+    """Video toplam karesini ve her sahnenin [bas, son_haric) video kare aralığını döndürür."""
+    klasor = PROJE_KOKU / "src/videolar" / vid
+    es_yol = klasor / "esitleme.json"
+    vid_yol = klasor / "Video.tsx"
+    if not es_yol.is_file() or not vid_yol.is_file():
+        raise ParcaHata(f"Video dosyaları bulunamadı: {klasor}")
+
+    es = json.loads(es_yol.read_text("utf-8"))
+    toplam = math.floor(float(es["sureSn"]) * FPS + 0.5)
+    sahne_t, video_t = zip(*genislet(es["capa"]))
+    sabitler = sabitleri_oku(klasor)
 
     kod = re.sub(r"/\*.*?\*/", "", vid_yol.read_text("utf-8"), flags=re.S)
     kod = re.sub(r"//.*", "", kod)
@@ -282,8 +290,8 @@ def _icerik_hatasi(farklar: list[tuple[int, float]], neden: str) -> None:
 
 
 def _ses_ekle(goruntu: Path, vid: str, yeni: Path) -> list[dict]:
-    """public/ses/<id>.wav'ı görüntüye bağlar; süreyi ve zaman damgalarını denetler, video paketlerini döndürür."""
-    wav = PROJE_KOKU / "public/ses" / f"{vid}.wav"
+    """public/ses/miks/<id>.wav'ı görüntüye bağlar; süreyi ve zaman damgalarını denetler, video paketlerini döndürür."""
+    wav = PROJE_KOKU / "public/ses/miks" / f"{vid}.wav"
     if not wav.is_file():
         raise ParcaHata(f"Ses dosyası bulunamadı: {wav}")
     toplam = len(_probe(goruntu)[1])
@@ -555,6 +563,34 @@ def _gorsel_denetim(paket: Path, vid: str) -> bool:
     return r.returncode != 0
 
 
+def _ses_olcumu(vid: str, hedef: Path) -> None:
+    """Üretilen MP4 üzerinde ses ölçümünü çalıştırır; hata olsa da çıkış kodunu değiştirmez."""
+    betik = PROJE_KOKU / "araclar/ses_olc.py"
+    if not betik.is_file():
+        return
+    try:
+        r = subprocess.run(
+            [sys.executable, "-X", "utf8", str(betik), vid, "--mp4", str(hedef.resolve())],
+            cwd=PROJE_KOKU,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"UYARI: Ses ölçümü çalıştırılamadı ({e}); video yine de hazır.")
+        return
+    if r.returncode == 0:
+        out = r.stdout.strip()
+        if out:
+            print(out)
+        return
+    cikti = (r.stdout + r.stderr).strip()
+    if cikti:
+        print(cikti)
+    print("UYARI: Ses ölçümü sorun buldu; video yine de hazır.")
+
+
 def _hedef_dogrula(hedef: Path, toplam: int) -> list[int]:
     if not hedef.is_file():
         raise ParcaHata(f"Hedef MP4 bulunamadı: {hedef}")
@@ -722,6 +758,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(f"Uyarı: iz {iz_hal}, güncellenmedi.")
             print(f"Ses güncellendi: {hedef.name}")
+            _ses_olcumu(vid, hedef)
         elif args.komut == "tam":
             toplam, _ = sahneleri_oku(vid)
             veri = altyazi.kur(vid)
@@ -742,6 +779,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"UYARI: denetçi görsel hata buldu, yayından önce bak: cikti/denetim/{vid}/rapor.md")
             for m in arsiv_hata + arsiv_uyari:
                 print(f"UYARI (arşiv): {m}")
+            _ses_olcumu(vid, hedef)
 
         shutil.rmtree(is_kl, ignore_errors=True)
         print(f"Süre: {time.perf_counter() - t0:.1f} sn")

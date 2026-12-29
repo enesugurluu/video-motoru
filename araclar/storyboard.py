@@ -285,11 +285,13 @@ def iskelet(vid: str) -> Path:
 
 def cikar(vid: str) -> Path:
     yol = PROJE_KOKU / f"senaryolar/{vid}.sahne.json"
+    if not yol.is_file() and (ornek := PROJE_KOKU / f"docs/{vid}.sahne.json").is_file():
+        yol = ornek  # motorla gelen örnek
     if not yol.is_file():
         raise StoryboardHata(f"{yol.name} yok; önce: storyboard.py iskelet {vid}")
     veri = json.loads(yol.read_text("utf-8"))
     sen = PROJE_KOKU / f"senaryolar/{vid}.txt"
-    if h := denetle(veri, sen.read_text("utf-8") if sen.is_file() else None, nesne_adlari(), set(json.loads((PROJE_KOKU / "src/kit/arsiv.json").read_text("utf-8")))):
+    if h := denetle(veri, sen.read_text("utf-8") if sen.is_file() else None, nesne_adlari(), set(json.loads((PROJE_KOKU / "public/arsiv/arsiv.json").read_text("utf-8")))):
         raise StoryboardHata("\n  - ".join(["Düzeltilmesi gerekenler:", *h]))
     zaman, gercek = sureler(vid, veri["sahneler"])
     acik, etiket = kareleri_ac(veri["sahneler"])
