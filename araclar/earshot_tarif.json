@@ -1,0 +1,79 @@
+{
+ "surum": "1.0.0",
+ "commit": "613c86743cc912c1dbbbf7a8c54ac472184b5b05",
+ "efektler": {
+  "kesik": {
+   "ses": "hit/drop",
+   "tohumlar": [0, 1, 2, 3, 4],
+   "hedefLufs": -16.8,
+   "hedefTepeSn": null,
+   "enCokSn": 0.8
+  },
+  "vurus": {
+   "ses": "boom/deep",
+   "tohumlar": [0, 1, 2, 3, 4],
+   "hedefLufs": -16.2,
+   "hedefTepeSn": null,
+   "enCokSn": 1.2
+  },
+  "damga": {
+   "ses": "stamp/press",
+   "tohumlar": [0, 1, 2, 3],
+   "hedefLufs": -25.1,
+   "hedefTepeSn": null,
+   "enCokSn": 0.8
+  },
+  "para": {
+   "ses": "coins/floor",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -20.4,
+   "hedefTepeSn": null,
+   "enCokSn": 1.3
+  },
+  "dusus": {
+   "ses": "downlifter/air_fall",
+   "tohumlar": [0, 1],
+   "hedefLufs": -12.1,
+   "hedefTepeSn": null,
+   "enCokSn": 1.4
+  },
+  "uyari": {
+   "ses": "warning/pulse",
+   "tohumlar": [0, 1],
+   "hedefLufs": -14.0,
+   "hedefTepeSn": null,
+   "enCokSn": 1.6
+  },
+  "fren": {
+   "ses": "tyres/screech",
+   "tohumlar": [0, 1],
+   "hedefLufs": -11.5,
+   "hedefTepeSn": null,
+   "enCokSn": 1.3
+  },
+  "whoosh": {
+   "ses": "whoosh/fast",
+   "tohumlar": [0, 1, 2, 3],
+   "hedefLufs": -21.5,
+   "hedefTepeSn": 0.23,
+   "tepeOncesiSn": 0.25,
+   "tepeSonrasiSn": 0.5
+  },
+  "whoosh_uzun": {
+   "ses": "whoosh/airy",
+   "tohumlar": [0, 4, 8],
+   "hedefLufs": -21.5,
+   "hedefTepeSn": 0.23,
+   "tepeOncesiSn": 0.7,
+   "tepeSonrasiSn": 0.9
+  },
+  "riser": {
+   "ses": "rise/tension",
+   "tohumlar": [0, 2],
+   "hedefLufs": -11.0,
+   "hedefTepeSn": 1.5,
+   "tepeOncesiSn": 1.5,
+   "tepeSonrasiSn": 0.3
+  }
+ }
+}

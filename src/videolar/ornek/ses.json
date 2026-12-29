@@ -1,0 +1,14 @@
+{"id": "ornek", "sureSn": 14.4, 
+ "bpm": 100, "tarz": "funk", 
+ "bolumler": [{"bas": 0, "son": 2.4, "yogunluk": 1}, {"bas": 2.4, "son": 12.0, "yogunluk": 2}, {"bas": 12.0, "son": 14.4, "yogunluk": 3}], 
+ "sus": [], 
+ "olaylar": [
+  {"t": 0.15, "yazi": "daktilo"},
+  {"t": 2.4, "efekt": "kesik", "db": -4},
+  {"t": 2.55, "yazi": "fosfor"},
+  {"t": 4.95, "yazi": "sansur"},
+  {"t": 7.2, "efekt": "kesik", "db": -4},
+  {"t": 7.35, "yazi": "degis"},
+  {"t": 9.75, "yazi": "fidye"},
+  {"t": 12.0, "efekt": "kesik", "db": -4},
+  {"t": 12.15, "yazi": "yanki"}]}

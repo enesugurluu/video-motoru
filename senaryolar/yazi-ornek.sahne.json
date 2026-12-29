@@ -1,0 +1,102 @@
+{
+ "id": "yazi-ornek",
+ "vurgu": "kirmizi",
+ "sahneler": [
+  {
+   "soz": "",
+   "zemin": "murekkep",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "Portland, Oregon\n5 Ocak 1905\nTutanak no: 748",
+     "x": 84,
+     "y": 420,
+     "boyut": 72,
+     "en": 850,
+     "renk": "kagit",
+     "gir": "daktilo"
+    }
+   ]
+  },
+  {
+   "soz": "",
+   "zemin": "kagit",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "OYUNU\n*BİR KADIN*\nİCAT ETTİ",
+     "x": 84,
+     "y": 330,
+     "boyut": 170,
+     "en": 850,
+     "renk": "murekkep",
+     "gir": "fosfor"
+    }
+   ]
+  },
+  {
+   "soz": "",
+   "zemin": "murekkep",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "PARAYI\n*DARROW*\nALDI",
+     "x": 84,
+     "y": 330,
+     "boyut": 170,
+     "en": 850,
+     "renk": "kagit",
+     "gir": "sansur"
+    }
+   ]
+  },
+  {
+   "soz": "",
+   "zemin": "kagit",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "O BİR\n[HIRSIZ>KAHRAMAN]",
+     "x": 84,
+     "y": 330,
+     "boyut": 170,
+     "en": 850,
+     "renk": "murekkep",
+     "gir": "degis"
+    }
+   ]
+  },
+  {
+   "soz": "",
+   "zemin": "murekkep",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "PARAYI\nGETİR",
+     "x": 84,
+     "y": 330,
+     "boyut": 210,
+     "en": 850,
+     "renk": "kagit",
+     "gir": "fidye"
+    }
+   ]
+  },
+  {
+   "soz": "",
+   "zemin": "vurgu",
+   "nesneler": [],
+   "yazilar": [
+    {
+     "metin": "SAHTE",
+     "x": 84,
+     "y": 800,
+     "boyut": 260,
+     "en": 850,
+     "renk": "kagit",
+     "gir": "yanki"
+    }
+   ]
+  }
+ ]
+}

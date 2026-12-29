@@ -1,0 +1,290 @@
+{
+ "surum": "1.0.0",
+ "commit": "613c86743cc912c1dbbbf7a8c54ac472184b5b05",
+ "efektler": {
+  "kesik": {
+   "ses": "hit/drop",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "kesik-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.054312,
+     "kazancDb": 0.0,
+     "sha256": "b1bcce86c496a503e96cef1289c440092bfc51380d35e5d8b54051b6f71724a3"
+    },
+    {
+     "dosya": "kesik-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.027458,
+     "kazancDb": 0.0,
+     "sha256": "f3c8a223a4927d834be9aa017f6adb7a5b33d767f61364e70e98f186dd891688"
+    },
+    {
+     "dosya": "kesik-3.wav",
+     "tohum": 2,
+     "tepeSn": 0.037812,
+     "kazancDb": 0.0,
+     "sha256": "29d0fd330e9fca1e46153ad20bf928afd54780943ef7ed373a67ba0f403e340a"
+    },
+    {
+     "dosya": "kesik-4.wav",
+     "tohum": 3,
+     "tepeSn": 0.025229,
+     "kazancDb": 0.0,
+     "sha256": "1aba01eae78ec97ead55da13938126912b914072fb3e17b8f8a3dd1f4252b09a"
+    },
+    {
+     "dosya": "kesik-5.wav",
+     "tohum": 4,
+     "tepeSn": 0.053771,
+     "kazancDb": 0.0,
+     "sha256": "f17198bc8facd1aeb743e878da2b4fbfc88da0e3dc4b1d8460c2b4d6c065b96f"
+    }
+   ]
+  },
+  "vurus": {
+   "ses": "boom/deep",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "vurus-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.142063,
+     "kazancDb": 0.24,
+     "sha256": "6c085b1f45edb46a128fa2eba407dd81e7ab9c4d179c935f20913e87c54923a6"
+    },
+    {
+     "dosya": "vurus-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.122417,
+     "kazancDb": 0.0,
+     "sha256": "53f34c3255351ccc243bc97a4e887df8d2295d752f3742cb40b40e6e3144bf54"
+    },
+    {
+     "dosya": "vurus-3.wav",
+     "tohum": 2,
+     "tepeSn": 0.13425,
+     "kazancDb": 0.23,
+     "sha256": "480ecc3ffa72dd661103684d2249aa6218825b7317c628bdb71cb16b07dbdfa3"
+    },
+    {
+     "dosya": "vurus-4.wav",
+     "tohum": 3,
+     "tepeSn": 0.137292,
+     "kazancDb": 0.0,
+     "sha256": "af2e03d99d35652ff16be43363bdb3900f4058ec6ff1c4b84b8b1e23093add12"
+    },
+    {
+     "dosya": "vurus-5.wav",
+     "tohum": 4,
+     "tepeSn": 0.143646,
+     "kazancDb": 0.0,
+     "sha256": "b06e3119612eb377eccb8c4d94d519d9a8ca80c9360233afde10c697af08aceb"
+    }
+   ]
+  },
+  "damga": {
+   "ses": "stamp/press",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "damga-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.0035,
+     "kazancDb": 0.0,
+     "sha256": "668674144b91abc49d259373f3b5eb6cd33d2c071f0e4c6f1f01ea41938872ea"
+    },
+    {
+     "dosya": "damga-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.006938,
+     "kazancDb": 0.0,
+     "sha256": "e2a3e49e3ca6b942c1f5162392e8779fc959477dd61744bd323f618294b68d8a"
+    },
+    {
+     "dosya": "damga-3.wav",
+     "tohum": 2,
+     "tepeSn": 0.003104,
+     "kazancDb": 0.0,
+     "sha256": "6a8cab40d112889c0a629250c13b64706cccfc3ffecb5d6c19902d9abb85f44f"
+    },
+    {
+     "dosya": "damga-4.wav",
+     "tohum": 3,
+     "tepeSn": 0.00525,
+     "kazancDb": 0.0,
+     "sha256": "f79beddf7c1d2c30e1d4eefd639f7f5db257cd8582e8ecc5acacd24932ba61a1"
+    }
+   ]
+  },
+  "para": {
+   "ses": "coins/floor",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "para-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.537396,
+     "kazancDb": 0.0,
+     "sha256": "4af00a882f82b0b8d134cdcdc8ff1d4b91d27971fced29fa993c923a41cb5984"
+    },
+    {
+     "dosya": "para-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.539229,
+     "kazancDb": 0.0,
+     "sha256": "004d4dd363b641752faaf6a08333c469bf45d9a66a94fb61fcdbc7c6af404ea4"
+    },
+    {
+     "dosya": "para-3.wav",
+     "tohum": 2,
+     "tepeSn": 0.526875,
+     "kazancDb": 0.0,
+     "sha256": "149962978a9f7e2d5a466ef2485ffc72080908a55d52237442701d5a22a3746b"
+    }
+   ]
+  },
+  "dusus": {
+   "ses": "downlifter/air_fall",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "dusus-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.13475,
+     "kazancDb": 0.0,
+     "sha256": "a3aed3b58acc39e7950736c28448e4574f29f77c2403c4f087a0763a224d91c8"
+    },
+    {
+     "dosya": "dusus-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.117771,
+     "kazancDb": 0.0,
+     "sha256": "a93e6469ad23d2031df6f9c288123c4850308dbdf83c446790f2c3cad28eb3fc"
+    }
+   ]
+  },
+  "uyari": {
+   "ses": "warning/pulse",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "uyari-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.362625,
+     "kazancDb": 0.0,
+     "sha256": "8ba4cd919a7dd0ee81f1bbe3a0ea5b8113ccbc0a83e0e009aa20ed83512f2f3e"
+    },
+    {
+     "dosya": "uyari-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.358958,
+     "kazancDb": 0.0,
+     "sha256": "c8cb1e154c452c82b24b17c4b65849abec0d549c5d8870f8a34628099eaa3002"
+    }
+   ]
+  },
+  "fren": {
+   "ses": "tyres/screech",
+   "hedefTepeSn": null,
+   "varyantlar": [
+    {
+     "dosya": "fren-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.389646,
+     "kazancDb": 0.0,
+     "sha256": "4b34e30f9261327e47a9c41e33e6220522b1c289a4eae22c71f61ffd6586a334"
+    },
+    {
+     "dosya": "fren-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.397417,
+     "kazancDb": 0.0,
+     "sha256": "399b0a9896aec67e6f9c8e4f6c5523c25a846c04866e3f3dd345d694fa902b0c"
+    }
+   ]
+  },
+  "whoosh": {
+   "ses": "whoosh/fast",
+   "hedefTepeSn": 0.23,
+   "varyantlar": [
+    {
+     "dosya": "whoosh-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.044583,
+     "kazancDb": 0.0,
+     "sha256": "7f23e3337fde0c7858b0da520ae5f87b6657c8c4fcc57d34269a6de7aa5e765c"
+    },
+    {
+     "dosya": "whoosh-2.wav",
+     "tohum": 1,
+     "tepeSn": 0.041188,
+     "kazancDb": 0.0,
+     "sha256": "f5abf80aa195241efb14f828e455d036e9238c3c571e167040b8154f3defc53d"
+    },
+    {
+     "dosya": "whoosh-3.wav",
+     "tohum": 2,
+     "tepeSn": 0.08575,
+     "kazancDb": 0.0,
+     "sha256": "debff308067f4ad0ec1f75d62dac8e802da03e434e602c04296074da4bd1257b"
+    },
+    {
+     "dosya": "whoosh-4.wav",
+     "tohum": 3,
+     "tepeSn": 0.044646,
+     "kazancDb": 0.0,
+     "sha256": "066dc935ace0abdc2e66f9d595bed36f47bf0bd0bc05e562d4946603d32203c6"
+    }
+   ]
+  },
+  "whoosh_uzun": {
+   "ses": "whoosh/airy",
+   "hedefTepeSn": 0.23,
+   "varyantlar": [
+    {
+     "dosya": "whoosh_uzun-1.wav",
+     "tohum": 0,
+     "tepeSn": 0.7,
+     "kazancDb": 0.0,
+     "sha256": "2b49b1a2993e6eb81b3c5143cd949f6f41f09e6bec9c4bb82b08fe33454b3416"
+    },
+    {
+     "dosya": "whoosh_uzun-2.wav",
+     "tohum": 4,
+     "tepeSn": 0.7,
+     "kazancDb": 0.0,
+     "sha256": "e90d2f0f633953a64c5513f8f78d25d218ea488680673b4a958400dc0487dd13"
+    },
+    {
+     "dosya": "whoosh_uzun-3.wav",
+     "tohum": 8,
+     "tepeSn": 0.7,
+     "kazancDb": 0.0,
+     "sha256": "0ca68dd388caa9930f54c0aaf0c29bb7fa36d4ebe79be90d6803259f2bd10e17"
+    }
+   ]
+  },
+  "riser": {
+   "ses": "rise/tension",
+   "hedefTepeSn": 1.5,
+   "varyantlar": [
+    {
+     "dosya": "riser-1.wav",
+     "tohum": 0,
+     "tepeSn": 1.5,
+     "kazancDb": 0.0,
+     "sha256": "9b69b07cde0fa683fe3b98d7190dca744d7e8c7b2a873db736d2b2b08a29a702"
+    },
+    {
+     "dosya": "riser-2.wav",
+     "tohum": 2,
+     "tepeSn": 1.5,
+     "kazancDb": 0.0,
+     "sha256": "324124f3e16ebeaf14c2232f22e0d8209d4f883fd2a8fab2afb3d2d28160164c"
+    }
+   ]
+  }
+ }
+}

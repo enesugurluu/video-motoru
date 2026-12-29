@@ -1,0 +1,1383 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Altyazı düzenleyici</title>
+<style>
+  :root {
+    --zemin: #0B0B0D;
+    --panel: #131317;
+    --panel-2: #1A1A20;
+    --kenar: #2B2B33;
+    --kenar-2: #3D3D47;
+    --yazi: #F4EFE6;
+    --soluk: #A59F94;
+    --vurgu: #E9FF43;
+    --vurgu-yazi: #0B0B0D;
+    --hata: #FF5B4D;
+    --uyari: #F2C94C;
+    --tamam: #3DF5B0;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--zemin);
+    color: var(--yazi);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  body {
+    padding-bottom: 92px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--vurgu);
+    outline-offset: 2px;
+  }
+
+  button, select, input {
+    font: inherit;
+    color: var(--yazi);
+    background: var(--panel-2);
+    border: 1px solid var(--kenar);
+    padding: 6px 10px;
+    margin: 0;
+  }
+
+  button {
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled) {
+    border-color: var(--yazi);
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ust-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--zemin);
+    border-bottom: 1px solid var(--kenar);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+  }
+
+  .baslik {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    border-left: 4px solid var(--vurgu);
+    padding-left: 10px;
+  }
+
+  .kontrol-grup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .etiket {
+    color: var(--soluk);
+    font-size: 13px;
+  }
+
+  .renk-grup {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .renk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 11px;
+    background: var(--panel);
+    border: 1px solid var(--kenar);
+  }
+
+  .renk-btn[aria-pressed="true"] {
+    border-color: var(--vurgu);
+    background: var(--panel-2);
+    font-weight: 700;
+  }
+
+  .renk-btn:disabled {
+    opacity: 0.45;
+  }
+
+  .renk-nokta {
+    width: 12px;
+    height: 12px;
+    display: inline-block;
+    border: 1px solid rgba(244, 239, 230, 0.35);
+  }
+
+  .ust-sag {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .govde {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .video-sutun {
+    position: sticky;
+    top: 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .video-cerceve {
+    width: 100%;
+    aspect-ratio: 9 / 16;
+    max-height: calc(100vh - 210px);
+    background: #000;
+    border: 1px solid var(--kenar);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .video-cerceve video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .video-yok {
+    padding: 20px;
+    text-align: center;
+    color: var(--soluk);
+    font-size: 14px;
+  }
+
+  .not-kutu {
+    padding: 10px 12px;
+    border: 1px solid var(--kenar);
+    border-left: 3px solid var(--vurgu);
+    background: var(--panel);
+    font-size: 13px;
+    color: var(--yazi);
+  }
+
+  .not-kutu.bilgi {
+    border-left-color: var(--soluk);
+    color: var(--soluk);
+  }
+
+  .not-kutu.hata {
+    border-color: var(--hata);
+    border-left-width: 4px;
+    color: var(--yazi);
+  }
+
+  .not-kutu.uyari {
+    border-color: var(--uyari);
+    border-left-width: 4px;
+  }
+
+  .gizli {
+    display: none !important;
+  }
+
+  .liste-sutun {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .uyari-liste {
+    margin: 6px 0 0 18px;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  .uyari-liste li {
+    margin: 2px 0;
+  }
+
+  .satir-liste {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .satir {
+    background: var(--panel);
+    border: 1px solid var(--kenar);
+    border-left: 3px solid transparent;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .satir.aktif {
+    border-left-color: var(--vurgu);
+    background: var(--panel-2);
+  }
+
+  .satir-ust {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .zaman-btn {
+    font-family: var(--mono);
+    font-size: 13px;
+    min-width: 78px;
+    text-align: center;
+    padding: 7px 8px;
+    background: var(--zemin);
+    border: 1px solid var(--kenar);
+  }
+
+  .zaman-btn:hover:not(:disabled) {
+    border-color: var(--vurgu);
+    color: var(--vurgu);
+  }
+
+  .metin-girdi {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 10px;
+    font-size: 16px;
+    font-weight: 600;
+    background: var(--zemin);
+    border: 1px solid var(--kenar-2);
+  }
+
+  .metin-girdi:focus {
+    border-color: var(--vurgu);
+  }
+
+  .harf-sayac {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--soluk);
+    min-width: 66px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .harf-sayac.uzun {
+    color: var(--uyari);
+    font-weight: 700;
+  }
+
+  .satir-alt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding-left: 86px;
+    font-size: 13px;
+  }
+
+  .satir-alt button,
+  .satir-alt select {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .kaydir-grup {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .kaydir-deger {
+    font-family: var(--mono);
+    font-size: 12px;
+    min-width: 58px;
+    text-align: center;
+    color: var(--soluk);
+  }
+
+  .kaydir-deger.dolu {
+    color: var(--yazi);
+    font-weight: 700;
+  }
+
+  .sil-btn:hover:not(:disabled) {
+    border-color: var(--hata);
+    color: var(--hata);
+  }
+
+  .alt-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    background: var(--zemin);
+    border-top: 1px solid var(--kenar);
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+
+  .alt-durum {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 260px;
+  }
+
+  .durum-ana {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .durum-alt {
+    font-size: 13px;
+    color: var(--soluk);
+    white-space: pre-wrap;
+    max-height: 54px;
+    overflow-y: auto;
+  }
+
+  .durum-alt.hata {
+    color: var(--hata);
+  }
+
+  .durum-alt.tamam {
+    color: var(--tamam);
+  }
+
+  .alt-dugmeler {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .ana-btn {
+    background: var(--vurgu);
+    color: var(--vurgu-yazi);
+    border-color: var(--vurgu);
+    font-weight: 800;
+    padding: 9px 16px;
+  }
+
+  .ana-btn:hover:not(:disabled) {
+    border-color: var(--yazi);
+  }
+
+  .ikincil-btn {
+    padding: 9px 14px;
+  }
+
+  @media (max-width: 900px) {
+    .govde {
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .video-sutun {
+      top: 124px;
+    }
+
+    .satir-alt {
+      padding-left: 0;
+    }
+
+    .kaydir-grup {
+      margin-left: 0;
+    }
+  }
+
+  @media (max-width: 680px) {
+    .govde {
+      grid-template-columns: 170px minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .govde {
+      grid-template-columns: 1fr;
+    }
+
+    .video-sutun {
+      position: static;
+      max-width: 340px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .video-cerceve {
+      max-height: 60vh;
+    }
+  }
+
+  @media (min-width: 1180px) {
+    .satir { flex-direction: row; align-items: center; gap: 10px; padding: 6px 12px; }
+    .satir .satir-ust { flex: 1; min-width: 0; margin: 0; }
+    .satir .satir-alt { flex: none; margin: 0; padding: 0; flex-wrap: nowrap; }
+  }
+</style>
+</head>
+<body>
+  <header class="ust-bar">
+    <h1 class="baslik">Altyazı düzenleyici</h1>
+
+    <div class="kontrol-grup">
+      <label class="etiket" for="videoSec">Video</label>
+      <select id="videoSec"></select>
+    </div>
+
+    <div class="kontrol-grup">
+      <span class="etiket">Videoda göster</span>
+      <button type="button" class="renk-btn" id="gosterBtn" role="switch" aria-checked="false" aria-label="Altyazıyı videoda göster">Kapalı</button>
+    </div>
+
+    <div class="kontrol-grup">
+      <span class="etiket">Renk</span>
+      <div class="renk-grup" id="renkGrup" role="group" aria-label="Altyazı rengi"></div>
+    </div>
+
+    <div class="ust-sag">
+      <button type="button" id="geriAlBtn" disabled title="Son değişikliği geri al (Ctrl+Z)">Geri al</button>
+    </div>
+  </header>
+
+  <main class="govde">
+    <section class="video-sutun">
+      <div class="video-cerceve" id="videoCerceve">
+        <video id="oynatici" controls playsinline preload="metadata"></video>
+        <div class="video-yok gizli" id="videoYok">Bu video için henüz MP4 dosyası yok.</div>
+      </div>
+      <div class="not-kutu gizli" id="eskiNot">Videodaki eski hâli gösterir, işledikten sonra yenilenir.</div>
+      <div class="not-kutu bilgi gizli" id="gomuluNot"></div>
+    </section>
+
+    <section class="liste-sutun">
+      <div class="not-kutu hata gizli" id="hataKutu" role="alert"></div>
+      <div class="not-kutu uyari gizli" id="uyariKutu">
+        <strong id="uyariBaslik">Uyarılar</strong>
+        <ul class="uyari-liste" id="uyariListe"></ul>
+      </div>
+      <div class="satir-liste" id="satirListe"></div>
+    </section>
+  </main>
+
+  <footer class="alt-bar">
+    <div class="alt-durum">
+      <div class="durum-ana" id="durumAna">Yükleniyor…</div>
+      <div class="durum-alt" id="durumAlt"></div>
+    </div>
+    <div class="alt-dugmeler">
+      <button type="button" class="ikincil-btn" id="kaydetBtn">Kaydet</button>
+      <button type="button" class="ana-btn" id="isleBtn">Kaydet ve videoya işle</button>
+    </div>
+  </footer>
+
+<script>
+(() => {
+  'use strict';
+
+  const EN_COK_HARF = 22;
+  const VARSAYILAN_YER = 1352;
+  const YER_SECENEKLERI = [
+    { deger: 1352, ad: 'Aşağı (1352)' },
+    { deger: 1140, ad: 'Orta (1140)' },
+    { deger: 900, ad: 'Yukarı (900)' },
+  ];
+  const RENKLER = [
+    { id: 'kirmizi', ad: 'Kırmızı', kod: '#FF3A20', yazi: '#F4EFE6' },
+    { id: 'sari', ad: 'Sarı', kod: '#E9FF43', yazi: '#0B0B0D' },
+    { id: 'mavi', ad: 'Mavi', kod: '#2F55FF', yazi: '#F4EFE6' },
+    { id: 'nane', ad: 'Nane', kod: '#3DF5B0', yazi: '#0B0B0D' },
+  ];
+
+  const videoSec = document.getElementById('videoSec');
+  const renkGrup = document.getElementById('renkGrup');
+  const geriAlBtn = document.getElementById('geriAlBtn');
+  const oynatici = document.getElementById('oynatici');
+  const videoYok = document.getElementById('videoYok');
+  const eskiNot = document.getElementById('eskiNot');
+  const gomuluNot = document.getElementById('gomuluNot');
+  const hataKutu = document.getElementById('hataKutu');
+  const uyariKutu = document.getElementById('uyariKutu');
+  const uyariListe = document.getElementById('uyariListe');
+  const satirListe = document.getElementById('satirListe');
+  const durumAna = document.getElementById('durumAna');
+  const durumAlt = document.getElementById('durumAlt');
+  const kaydetBtn = document.getElementById('kaydetBtn');
+  const isleBtn = document.getElementById('isleBtn');
+
+  let videolar = [];
+  let seciliId = '';
+  let renk = 'sari';
+  let goster = false;
+  let satirlar = [];
+  let uyarilar = [];
+  let degisen = 0;
+  let gomulu = true;
+  let surum = '';
+  let kayitliImza = '';
+
+  let gecmis = [];
+  let sonMetinGecmisZaman = 0;
+  let sonMetinGecmisIndeks = -1;
+  let sonImlec = {};
+
+  let onizleZamanlayici = null;
+  let onizleSayac = 0;
+  let onizleHatasi = '';
+
+  let durBitisi = null;
+  let aktifSatirIndeks = -1;
+  let satirElemanlari = [];
+
+  let isDurum = { id: null, durum: 'yok', sure: 0, mesaj: '' };
+  let isZamanlayici = null;
+  let isBilgiMetni = '';
+  let isBilgiTur = '';
+
+  function kopyalaDurum() {
+    return {
+      goster,
+      renk,
+      satirlar: satirlar.map((s) => ({
+        metin: s.metin,
+        kaydir: s.kaydir,
+        yer: s.yer,
+        b: s.b,
+        s: s.s,
+      })),
+    };
+  }
+
+  function durumImzasi() {
+    return JSON.stringify({
+      goster,
+      renk,
+      satirlar: satirlar.map((s) => ({
+        metin: s.metin,
+        kaydir: Number(s.kaydir) || 0,
+        yer: Number(s.yer) || VARSAYILAN_YER,
+      })),
+    });
+  }
+
+  function kaydedilmemisMi() {
+    return Boolean(seciliId) && durumImzasi() !== kayitliImza;
+  }
+
+  function gecmiseEkle(zorla) {
+    const simdi = Date.now();
+    if (!zorla && gecmis.length > 0 && simdi - sonMetinGecmisZaman < 800) {
+      return;
+    }
+    gecmis.push(kopyalaDurum());
+    if (gecmis.length > 100) {
+      gecmis.shift();
+    }
+    sonMetinGecmisZaman = simdi;
+    geriAlBtn.disabled = gecmis.length === 0;
+  }
+
+  function geriAl() {
+    if (gecmis.length === 0) return;
+    const onceki = gecmis.pop();
+    renk = onceki.renk;
+    goster = onceki.goster;
+    satirlar = onceki.satirlar;
+    sonMetinGecmisIndeks = -1;
+    geriAlBtn.disabled = gecmis.length === 0;
+    temaUygula();
+    renkDugmeleriniGuncelle();
+    listeyiCiz();
+    onizlePlanla();
+    altCubuguGuncelle();
+  }
+
+  function temaUygula() {
+    const r = RENKLER.find((x) => x.id === renk) || RENKLER[1];
+    document.documentElement.style.setProperty('--vurgu', r.kod);
+    document.documentElement.style.setProperty('--vurgu-yazi', r.yazi);
+  }
+
+  function renkDugmeleriniOlustur() {
+    renkGrup.replaceChildren();
+    for (const r of RENKLER) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'renk-btn';
+      btn.dataset.renk = r.id;
+      btn.setAttribute('aria-pressed', 'false');
+
+      const nokta = document.createElement('span');
+      nokta.className = 'renk-nokta';
+      nokta.style.background = r.kod;
+
+      const yazi = document.createElement('span');
+      yazi.textContent = r.ad;
+
+      btn.append(nokta, yazi);
+      btn.addEventListener('click', () => {
+        if (renk === r.id) return;
+        gecmiseEkle(true);
+        renk = r.id;
+        temaUygula();
+        renkDugmeleriniGuncelle();
+        onizlePlanla();
+        altCubuguGuncelle();
+      });
+      renkGrup.append(btn);
+    }
+  }
+
+  const gosterBtn = document.getElementById('gosterBtn');
+  gosterBtn.addEventListener('click', () => {
+    gecmiseEkle(true);
+    goster = !goster;
+    renkDugmeleriniGuncelle();
+    videoNotlariniGuncelle();
+    onizlePlanla();
+    altCubuguGuncelle();
+  });
+
+  function renkDugmeleriniGuncelle() {
+    gosterBtn.textContent = goster ? 'Açık' : 'Kapalı';
+    gosterBtn.setAttribute('aria-checked', String(goster));
+    gosterBtn.setAttribute('aria-pressed', String(goster));
+    for (const btn of renkGrup.querySelectorAll('.renk-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.renk === renk));
+    }
+  }
+
+  async function apiGet(yol) {
+    const res = await fetch(yol, { cache: 'no-store' });
+    const veri = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(veri.hata || 'İstek başarısız oldu (' + res.status + ')');
+    }
+    return veri;
+  }
+
+  async function apiPost(yol, govde) {
+    const res = await fetch(yol, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(govde || {}),
+      cache: 'no-store',
+    });
+    const veri = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(veri.hata || 'İstek başarısız oldu (' + res.status + ')');
+      err.status = res.status;
+      throw err;
+    }
+    return veri;
+  }
+
+  function hataGoster(metin) {
+    onizleHatasi = metin || '';
+    if (onizleHatasi) {
+      hataKutu.textContent = onizleHatasi;
+      hataKutu.classList.remove('gizli');
+    } else {
+      hataKutu.textContent = '';
+      hataKutu.classList.add('gizli');
+    }
+  }
+
+  function uyarilariGuncelle() {
+    uyariListe.replaceChildren();
+    if (!uyarilar || uyarilar.length === 0) {
+      uyariKutu.classList.add('gizli');
+      return;
+    }
+    for (const u of uyarilar) {
+      const li = document.createElement('li');
+      li.textContent = u;
+      uyariListe.append(li);
+    }
+    uyariKutu.classList.remove('gizli');
+  }
+
+  function videoNotlariniGuncelle() {
+    eskiNot.classList.toggle('gizli', !(gomulu && degisen > 0));
+    gomuluNot.textContent = goster
+      ? 'Bu videoda henüz altyazı yok; ilk işleme bütün videoyu kapsar.'
+      : 'Altyazı bu videoda kapalı. Görünmesi için "Videoda göster"i açın.';
+    gomuluNot.classList.toggle('gizli', goster && gomulu);
+  }
+
+  function videoKaynaginiAyarla(vid, yeniSurum, koruZaman) {
+    const bilgi = videolar.find((v) => v.id === vid);
+    const varMi = Boolean(bilgi && bilgi.video) || Boolean(yeniSurum);
+    if (!varMi) {
+      oynatici.pause();
+      oynatici.removeAttribute('src');
+      oynatici.load();
+      oynatici.classList.add('gizli');
+      videoYok.classList.remove('gizli');
+      return;
+    }
+    oynatici.classList.remove('gizli');
+    videoYok.classList.add('gizli');
+    const oncekiZaman = koruZaman ? oynatici.currentTime : 0;
+    const yeniUrl = '/medya/' + encodeURIComponent(vid) + '.mp4?v=' + encodeURIComponent(yeniSurum || String(Date.now()));
+    oynatici.src = yeniUrl;
+    oynatici.load();
+    if (koruZaman && oncekiZaman > 0) {
+      const geriSar = () => {
+        oynatici.removeEventListener('loadedmetadata', geriSar);
+        try {
+          oynatici.currentTime = Math.min(oncekiZaman, oynatici.duration || oncekiZaman);
+        } catch (_) {}
+      };
+      oynatici.addEventListener('loadedmetadata', geriSar);
+    }
+  }
+
+  function zamanMetni(b) {
+    return typeof b === 'number' && Number.isFinite(b) ? b.toFixed(1) + ' sn' : '—';
+  }
+
+  function kaydirMetni(k) {
+    const v = Math.round((Number(k) || 0) * 10) / 10;
+    if (v === 0) return '0.0 sn';
+    return (v > 0 ? '+' : '') + v.toFixed(1) + ' sn';
+  }
+
+  function harfDurumunuYaz(el, metin) {
+    const n = metin.trim().length;
+    el.textContent = n > EN_COK_HARF ? n + ' uzun' : String(n);
+    el.classList.toggle('uzun', n > EN_COK_HARF);
+  }
+
+  function satiriBol(i, konum) {
+    const metin = satirlar[i].metin;
+    let k = typeof konum === 'number' ? konum : sonImlec[i];
+    if (typeof k !== 'number' || k <= 0 || k >= metin.length) {
+      const orta = Math.floor(metin.length / 2);
+      const solBos = metin.lastIndexOf(' ', orta);
+      const sagBos = metin.indexOf(' ', orta);
+      if (solBos > 0 && sagBos > 0) {
+        k = orta - solBos <= sagBos - orta ? solBos : sagBos;
+      } else if (solBos > 0) {
+        k = solBos;
+      } else if (sagBos > 0) {
+        k = sagBos;
+      } else {
+        return;
+      }
+    }
+    const sol = metin.slice(0, k).trim();
+    const sag = metin.slice(k).trim();
+    if (!sol || !sag) return;
+
+    gecmiseEkle(true);
+    const mevcut = satirlar[i];
+    satirlar.splice(
+      i,
+      1,
+      { metin: sol, kaydir: mevcut.kaydir, yer: mevcut.yer, b: mevcut.b, s: null },
+      { metin: sag, kaydir: mevcut.kaydir, yer: mevcut.yer, b: null, s: mevcut.s }
+    );
+    listeyiCiz({ indeks: i + 1, imlec: 0 });
+    onizlePlanla();
+    altCubuguGuncelle();
+  }
+
+  function satiriBirlestir(i) {
+    if (i < 0 || i >= satirlar.length - 1) return;
+    gecmiseEkle(true);
+    const ilk = satirlar[i];
+    const ikinci = satirlar[i + 1];
+    const birlesik = (ilk.metin.trim() + ' ' + ikinci.metin.trim()).trim();
+    const yeniImlec = ilk.metin.trim().length + 1;
+    satirlar.splice(i, 2, {
+      metin: birlesik,
+      kaydir: ilk.kaydir,
+      yer: ilk.yer,
+      b: ilk.b,
+      s: ikinci.s,
+    });
+    listeyiCiz({ indeks: i, imlec: Math.min(yeniImlec, birlesik.length) });
+    onizlePlanla();
+    altCubuguGuncelle();
+  }
+
+  function satiriSil(i) {
+    if (satirlar.length <= 1) return;
+    gecmiseEkle(true);
+    satirlar.splice(i, 1);
+    const odakIndeks = Math.min(i, satirlar.length - 1);
+    listeyiCiz({ indeks: odakIndeks, imlec: 0 });
+    onizlePlanla();
+    altCubuguGuncelle();
+  }
+
+  function satiriOynat(i) {
+    const s = satirlar[i];
+    if (!s || typeof s.b !== 'number' || !oynatici.src) return;
+    durBitisi = typeof s.s === 'number' && s.s > s.b ? s.s : null;
+    try {
+      oynatici.currentTime = s.b;
+      const p = oynatici.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {}
+  }
+
+  function listeyiCiz(odak) {
+    satirListe.replaceChildren();
+    satirElemanlari = [];
+    sonImlec = {};
+
+    satirlar.forEach((satir, i) => {
+      const kart = document.createElement('div');
+      kart.className = 'satir';
+
+      const ust = document.createElement('div');
+      ust.className = 'satir-ust';
+
+      const zamanBtn = document.createElement('button');
+      zamanBtn.type = 'button';
+      zamanBtn.className = 'zaman-btn';
+      zamanBtn.textContent = zamanMetni(satir.b);
+      zamanBtn.title = 'Videoyu bu satırın başından oynat';
+      zamanBtn.disabled = typeof satir.b !== 'number';
+      zamanBtn.addEventListener('click', () => satiriOynat(i));
+
+      const girdi = document.createElement('input');
+      girdi.type = 'text';
+      girdi.className = 'metin-girdi';
+      girdi.value = satir.metin;
+      girdi.setAttribute('aria-label', (i + 1) + '. satır metni');
+
+      const harf = document.createElement('span');
+      harf.className = 'harf-sayac';
+      harfDurumunuYaz(harf, satir.metin);
+
+      const imlecKaydet = () => {
+        sonImlec[i] = girdi.selectionStart;
+      };
+      girdi.addEventListener('keyup', imlecKaydet);
+      girdi.addEventListener('click', imlecKaydet);
+      girdi.addEventListener('select', imlecKaydet);
+
+      girdi.addEventListener('input', () => {
+        const yeniSatir = sonMetinGecmisIndeks !== i;
+        gecmiseEkle(yeniSatir);
+        sonMetinGecmisIndeks = i;
+        satirlar[i].metin = girdi.value;
+        sonImlec[i] = girdi.selectionStart;
+        harfDurumunuYaz(harf, girdi.value);
+        onizlePlanla();
+        altCubuguGuncelle();
+      });
+
+      girdi.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          satiriBol(i, girdi.selectionStart);
+        } else if (
+          e.key === 'Backspace' &&
+          girdi.selectionStart === 0 &&
+          girdi.selectionEnd === 0 &&
+          i > 0
+        ) {
+          e.preventDefault();
+          satiriBirlestir(i - 1);
+        }
+      });
+
+      ust.append(zamanBtn, girdi, harf);
+
+      const alt = document.createElement('div');
+      alt.className = 'satir-alt';
+
+      const bolBtn = document.createElement('button');
+      bolBtn.type = 'button';
+      bolBtn.textContent = 'Böl';
+      bolBtn.title = 'Satırı imleçten ikiye böl (Enter)';
+      bolBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      bolBtn.addEventListener('click', () => satiriBol(i, girdi.selectionStart));
+
+      const birlestirBtn = document.createElement('button');
+      birlestirBtn.type = 'button';
+      birlestirBtn.textContent = 'Birleştir';
+      birlestirBtn.title = 'Sonraki satırla birleştir';
+      birlestirBtn.disabled = i >= satirlar.length - 1;
+      birlestirBtn.addEventListener('click', () => satiriBirlestir(i));
+
+      const silBtn = document.createElement('button');
+      silBtn.type = 'button';
+      silBtn.className = 'sil-btn';
+      silBtn.textContent = 'Sil';
+      silBtn.disabled = satirlar.length <= 1;
+      silBtn.addEventListener('click', () => satiriSil(i));
+
+      const yerSec = document.createElement('select');
+      yerSec.setAttribute('aria-label', (i + 1) + '. satır konumu');
+      const bilinen = YER_SECENEKLERI.some((o) => o.deger === satir.yer);
+      for (const o of YER_SECENEKLERI) {
+        const opt = document.createElement('option');
+        opt.value = String(o.deger);
+        opt.textContent = o.ad;
+        yerSec.append(opt);
+      }
+      if (!bilinen) {
+        const opt = document.createElement('option');
+        opt.value = String(satir.yer);
+        opt.textContent = 'Özel (' + satir.yer + ')';
+        yerSec.append(opt);
+      }
+      yerSec.value = String(satir.yer);
+      yerSec.addEventListener('change', () => {
+        gecmiseEkle(true);
+        satirlar[i].yer = Number(yerSec.value);
+        onizlePlanla();
+        altCubuguGuncelle();
+      });
+
+      const kaydirGrup = document.createElement('span');
+      kaydirGrup.className = 'kaydir-grup';
+
+      const eksiBtn = document.createElement('button');
+      eksiBtn.type = 'button';
+      eksiBtn.textContent = '−0.1';
+      eksiBtn.title = '0.1 saniye erken göster';
+
+      const kaydirDeger = document.createElement('span');
+      kaydirDeger.className = 'kaydir-deger' + (satir.kaydir ? ' dolu' : '');
+      kaydirDeger.textContent = kaydirMetni(satir.kaydir);
+
+      const artiBtn = document.createElement('button');
+      artiBtn.type = 'button';
+      artiBtn.textContent = '+0.1';
+      artiBtn.title = '0.1 saniye geç göster';
+
+      const kaydirDegistir = (fark) => {
+        const yeni = Math.max(-3, Math.min(3, Math.round(((satirlar[i].kaydir || 0) + fark) * 10) / 10));
+        if (yeni === satirlar[i].kaydir) return;
+        gecmiseEkle(true);
+        satirlar[i].kaydir = yeni;
+        kaydirDeger.textContent = kaydirMetni(yeni);
+        kaydirDeger.classList.toggle('dolu', yeni !== 0);
+        onizlePlanla();
+        altCubuguGuncelle();
+      };
+      eksiBtn.addEventListener('click', () => kaydirDegistir(-0.1));
+      artiBtn.addEventListener('click', () => kaydirDegistir(0.1));
+
+      kaydirGrup.append(eksiBtn, kaydirDeger, artiBtn);
+      alt.append(bolBtn, birlestirBtn, silBtn, yerSec, kaydirGrup);
+      kart.append(ust, alt);
+      satirListe.append(kart);
+
+      satirElemanlari.push({ kart, zamanBtn, girdi, harf });
+    });
+
+    aktifSatiriGuncelle();
+
+    if (odak && satirElemanlari[odak.indeks]) {
+      const hedefGirdi = satirElemanlari[odak.indeks].girdi;
+      hedefGirdi.focus();
+      const pos = Math.max(0, Math.min(odak.imlec || 0, hedefGirdi.value.length));
+      try {
+        hedefGirdi.setSelectionRange(pos, pos);
+      } catch (_) {}
+    }
+  }
+
+  function sureleriYerindeGuncelle(yeniSatirlar) {
+    if (yeniSatirlar.length !== satirlar.length) return;
+    for (let i = 0; i < satirlar.length; i++) {
+      satirlar[i].b = yeniSatirlar[i].b;
+      satirlar[i].s = yeniSatirlar[i].s;
+      const el = satirElemanlari[i];
+      if (el) {
+        el.zamanBtn.textContent = zamanMetni(satirlar[i].b);
+        el.zamanBtn.disabled = typeof satirlar[i].b !== 'number';
+      }
+    }
+    aktifSatiriGuncelle();
+  }
+
+  function aktifSatiriGuncelle() {
+    const t = oynatici.currentTime || 0;
+    let yeniAktif = -1;
+    for (let i = 0; i < satirlar.length; i++) {
+      const s = satirlar[i];
+      if (typeof s.b === 'number' && typeof s.s === 'number' && t >= s.b && t < s.s) {
+        yeniAktif = i;
+        break;
+      }
+    }
+    if (yeniAktif === aktifSatirIndeks) return;
+    if (aktifSatirIndeks >= 0 && satirElemanlari[aktifSatirIndeks]) {
+      satirElemanlari[aktifSatirIndeks].kart.classList.remove('aktif');
+    }
+    aktifSatirIndeks = yeniAktif;
+    if (aktifSatirIndeks >= 0 && satirElemanlari[aktifSatirIndeks]) {
+      satirElemanlari[aktifSatirIndeks].kart.classList.add('aktif');
+    }
+  }
+
+  function istekGovdesi() {
+    return {
+      goster,
+      renk,
+      satirlar: satirlar.map((s) => ({
+        metin: s.metin,
+        kaydir: Number(s.kaydir) || 0,
+        yer: Number(s.yer) || VARSAYILAN_YER,
+      })),
+    };
+  }
+
+  function onizlePlanla() {
+    if (onizleZamanlayici) {
+      clearTimeout(onizleZamanlayici);
+    }
+    onizleZamanlayici = setTimeout(() => {
+      onizleZamanlayici = null;
+      onizleCalistir();
+    }, 300);
+  }
+
+  async function onizleCalistir() {
+    if (!seciliId) return;
+    const istekNo = ++onizleSayac;
+    const hedefId = seciliId;
+    try {
+      const veri = await apiPost('/api/onizle/' + encodeURIComponent(hedefId), istekGovdesi());
+      if (istekNo !== onizleSayac || hedefId !== seciliId) return;
+      hataGoster('');
+      uyarilar = veri.uyarilar || [];
+      degisen = veri.degisen || 0;
+      gomulu = Boolean(veri.gomulu);
+      surum = veri.surum || surum;
+      sureleriYerindeGuncelle(veri.satirlar || []);
+      uyarilariGuncelle();
+      videoNotlariniGuncelle();
+      altCubuguGuncelle();
+    } catch (err) {
+      if (istekNo !== onizleSayac || hedefId !== seciliId) return;
+      hataGoster(err.message);
+      altCubuguGuncelle();
+    }
+  }
+
+  async function kaydet() {
+    if (!seciliId) return false;
+    if (onizleZamanlayici) {
+      clearTimeout(onizleZamanlayici);
+      onizleZamanlayici = null;
+    }
+    const istekNo = ++onizleSayac;
+    const hedefId = seciliId;
+    try {
+      const veri = await apiPost('/api/kaydet/' + encodeURIComponent(hedefId), istekGovdesi());
+      if (hedefId !== seciliId) return false;
+      hataGoster('');
+      uyarilar = veri.uyarilar || [];
+      degisen = veri.degisen || 0;
+      gomulu = Boolean(veri.gomulu);
+      surum = veri.surum || surum;
+      if (istekNo === onizleSayac) {
+        sureleriYerindeGuncelle(veri.satirlar || []);
+      }
+      kayitliImza = durumImzasi();
+      uyarilariGuncelle();
+      videoNotlariniGuncelle();
+      if (isDurum.durum !== 'calisiyor') {
+        isBilgiMetni = 'Kaydedildi.';
+        isBilgiTur = 'tamam';
+      }
+      altCubuguGuncelle();
+      return true;
+    } catch (err) {
+      hataGoster(err.message);
+      altCubuguGuncelle();
+      return false;
+    }
+  }
+
+  async function kaydetVeIsle() {
+    if (!seciliId || isDurum.durum === 'calisiyor') return;
+    const ok = await kaydet();
+    if (!ok) return;
+    try {
+      const durum = await apiPost('/api/isle/' + encodeURIComponent(seciliId), {});
+      isDurum = durum;
+      isBilgiMetni = '';
+      isBilgiTur = '';
+      altCubuguGuncelle();
+      isTakibiniBaslat();
+    } catch (err) {
+      hataGoster(err.message);
+      altCubuguGuncelle();
+    }
+  }
+
+  function isTakibiniBaslat() {
+    if (isZamanlayici) return;
+    isZamanlayici = setInterval(async () => {
+      try {
+        const oncekiDurum = isDurum.durum;
+        const yeni = await apiGet('/api/is');
+        isDurum = yeni;
+        if (yeni.durum === 'calisiyor') {
+          altCubuguGuncelle();
+          return;
+        }
+        clearInterval(isZamanlayici);
+        isZamanlayici = null;
+        if (oncekiDurum === 'calisiyor') {
+          if (yeni.durum === 'bitti') {
+            isBilgiMetni = 'Video güncellendi.';
+            isBilgiTur = 'tamam';
+            if (yeni.id && yeni.id === seciliId) {
+              await videoMetaYenile(seciliId);
+            }
+          } else if (yeni.durum === 'hata') {
+            isBilgiMetni = (yeni.mesaj ? yeni.mesaj + ' — ' : '') + 'Eski video değişmedi.';
+            isBilgiTur = 'hata';
+          }
+        }
+        altCubuguGuncelle();
+      } catch (_) {}
+    }, 1500);
+  }
+
+  async function videoMetaYenile(vid) {
+    try {
+      const veri = await apiPost('/api/onizle/' + encodeURIComponent(vid), istekGovdesi());
+      if (vid !== seciliId) return;
+      degisen = veri.degisen || 0;
+      gomulu = Boolean(veri.gomulu);
+      surum = veri.surum || String(Date.now());
+      const vBilgi = videolar.find((v) => v.id === vid);
+      if (vBilgi && surum) vBilgi.video = true;
+      videoKaynaginiAyarla(vid, surum, true);
+      videoNotlariniGuncelle();
+      altCubuguGuncelle();
+    } catch (_) {}
+  }
+
+  function altCubuguGuncelle() {
+    const calisiyor = isDurum.durum === 'calisiyor';
+    isleBtn.disabled = !seciliId || calisiyor;
+    kaydetBtn.disabled = !seciliId;
+
+    if (calisiyor) {
+      const sn = Math.floor(isDurum.sure || 0);
+      const etiket = isDurum.id ? isDurum.id + ' işleniyor' : 'İşleniyor';
+      durumAna.textContent = etiket + ' (' + sn + ' sn) — yalnız değişen yerler render ediliyor, genelde 1-3 dakika';
+      durumAlt.textContent = isDurum.mesaj || '';
+      durumAlt.className = 'durum-alt';
+      return;
+    }
+
+    if (!seciliId) {
+      durumAna.textContent = 'Video seçilmedi';
+      durumAlt.textContent = '';
+      durumAlt.className = 'durum-alt';
+      return;
+    }
+
+    let ozet = '';
+    if (!goster) {
+      ozet = degisen > 0 ? 'Altyazı videodan kaldırılacak' : 'Altyazı kapalı';
+    } else if (!gomulu) {
+      ozet = degisen + ' satır işlenmeyi bekliyor';
+    } else if (degisen > 0) {
+      ozet = degisen + ' satır değişti';
+    } else {
+      ozet = 'Videoyla aynı';
+    }
+    if (kaydedilmemisMi()) {
+      ozet += ' (kaydedilmemiş)';
+    }
+    durumAna.textContent = ozet;
+
+    if (isBilgiMetni) {
+      durumAlt.textContent = isBilgiMetni;
+      durumAlt.className = 'durum-alt' + (isBilgiTur ? ' ' + isBilgiTur : '');
+    } else {
+      durumAlt.textContent = '';
+      durumAlt.className = 'durum-alt';
+    }
+  }
+
+  async function videoYukle(vid) {
+    seciliId = vid;
+    videoSec.value = vid;
+    gecmis = [];
+    sonMetinGecmisIndeks = -1;
+    geriAlBtn.disabled = true;
+    hataGoster('');
+    if (isDurum.durum !== 'calisiyor') {
+      isBilgiMetni = '';
+      isBilgiTur = '';
+    }
+    durBitisi = null;
+    aktifSatirIndeks = -1;
+    onizleSayac++;
+
+    try {
+      const veri = await apiGet('/api/altyazi/' + encodeURIComponent(vid));
+      if (vid !== seciliId) return;
+      renk = veri.renk || 'sari';
+      goster = Boolean(veri.goster);
+      satirlar = (veri.satirlar || []).map((s) => ({
+        metin: s.metin,
+        kaydir: Number(s.kaydir) || 0,
+        yer: Number(s.yer) || VARSAYILAN_YER,
+        b: s.b,
+        s: s.s,
+      }));
+      uyarilar = veri.uyarilar || [];
+      degisen = veri.degisen || 0;
+      gomulu = Boolean(veri.gomulu);
+      surum = veri.surum || '';
+      kayitliImza = durumImzasi();
+
+      temaUygula();
+      renkDugmeleriniGuncelle();
+      videoKaynaginiAyarla(vid, surum, false);
+      uyarilariGuncelle();
+      videoNotlariniGuncelle();
+      listeyiCiz();
+      altCubuguGuncelle();
+    } catch (err) {
+      hataGoster(err.message);
+      altCubuguGuncelle();
+    }
+  }
+
+  videoSec.addEventListener('change', () => {
+    const hedef = videoSec.value;
+    if (hedef === seciliId) return;
+    if (kaydedilmemisMi()) {
+      const onay = window.confirm('Kaydedilmemiş değişiklikler var. Başka videoya geçmek istediğinize emin misiniz?');
+      if (!onay) {
+        videoSec.value = seciliId;
+        return;
+      }
+    }
+    videoYukle(hedef);
+  });
+
+  geriAlBtn.addEventListener('click', geriAl);
+  kaydetBtn.addEventListener('click', kaydet);
+  isleBtn.addEventListener('click', kaydetVeIsle);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      if (gecmis.length > 0) {
+        e.preventDefault();
+        geriAl();
+      }
+    }
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (kaydedilmemisMi()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  oynatici.addEventListener('timeupdate', () => {
+    if (durBitisi !== null && oynatici.currentTime >= durBitisi) {
+      oynatici.pause();
+      durBitisi = null;
+    }
+    aktifSatiriGuncelle();
+  });
+
+  oynatici.addEventListener('seeked', aktifSatiriGuncelle);
+  oynatici.addEventListener('pause', () => {
+    durBitisi = null;
+  });
+
+  async function baslat() {
+    renkDugmeleriniOlustur();
+    try {
+      const [vListe, mevcutIs] = await Promise.all([apiGet('/api/videolar'), apiGet('/api/is')]);
+      videolar = vListe;
+      isDurum = mevcutIs;
+
+      videoSec.replaceChildren();
+      for (const v of videolar) {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.video ? v.id : v.id + ' (video yok)';
+        videoSec.append(opt);
+      }
+
+      if (isDurum.durum === 'calisiyor') {
+        isTakibiniBaslat();
+      }
+
+      if (videolar.length > 0) {
+        const baslangicId =
+          isDurum.durum === 'calisiyor' && videolar.some((v) => v.id === isDurum.id)
+            ? isDurum.id
+            : (videolar.find((v) => v.video) || videolar[0]).id;
+        await videoYukle(baslangicId);
+      } else {
+        durumAna.textContent = 'Düzenlenecek video bulunamadı';
+      }
+    } catch (err) {
+      hataGoster(err.message);
+      durumAna.textContent = 'Sunucuya bağlanılamadı';
+    }
+  }
+
+  baslat();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "name": "video-motoru",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node araclar/kur.mjs",
+    "studyo": "node node_modules/@remotion/cli/remotion-cli.js studio",
+    "r": "node node_modules/@remotion/cli/remotion-cli.js",
+    "tip": "tsc --noEmit",
+    "parca": ".venv\\Scripts\\python -X utf8 araclar/parca.py",
+    "altyazi": ".venv\\Scripts\\python -X utf8 araclar/altyazi_sayfa.py --ac",
+    "storyboard": ".venv\\Scripts\\python -X utf8 araclar/storyboard.py",
+    "arsiv": ".venv\\Scripts\\python -X utf8 araclar/arsiv.py",
+    "ses": ".venv\\Scripts\\python -X utf8 araclar/ses_tasarim.py",
+    "efekt": ".venv-earshot\\Scripts\\python -X utf8 araclar/earshot_uret.py",
+    "denetle": ".venv\\Scripts\\python -X utf8 araclar/gorsel_denetle.py",
+    "test": ".venv\\Scripts\\python -X utf8 -m unittest araclar/test_parca.py araclar/test_altyazi.py araclar/test_altyazi_sayfa.py araclar/test_storyboard.py araclar/test_gorsel_denetle.py araclar/test_arsiv.py araclar/test_earshot_uret.py araclar/test_ses_tasarim.py araclar/test_yazi_ses.py && node --test araclar/test_derinlik.mjs araclar/test_gecis.mjs araclar/test_yazi.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "6.0.1",
+    "@fontsource/instrument-serif": "6.0.0",
+    "@fontsource/inter": "6.0.1",
+    "@fontsource/jetbrains-mono": "6.0.1",
+    "@fontsource/newsreader": "6.0.2",
+    "@fontsource/oswald": "6.0.1",
+    "@remotion/captions": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.552",
+    "typescript": "5.9.3"
+  }
+}

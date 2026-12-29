@@ -1,0 +1,12 @@
+# Earshot üretim ortamı kurulum notu (ana ortamdan ayrıdır):
+#   uv venv -p .venv/Scripts/python.exe .venv-earshot
+#   uv pip install --python .venv-earshot/Scripts/python.exe -r araclar/earshot_gereksinim.txt
+#   uv pip install --no-deps --python .venv-earshot/Scripts/python.exe "earshot @ git+https://github.com/Leonxlnx/earshot@613c86743cc912c1dbbbf7a8c54ac472184b5b05"
+# Not: numba bilerek yok (42 MB indirme ister, isteğe bağlı hızlandırıcı).
+numpy==2.5.2
+scipy==1.18.1
+soundfile==0.14.0
+soxr==1.2.0
+cffi==2.1.1
+pycparser==3.12
+typing-extensions==4.16.0

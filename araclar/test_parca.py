@@ -1,0 +1,317 @@
+"""araclar/parca.py için birim ve bütünleştirme testleri."""
+
+from __future__ import annotations
+
+import io
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import parca
+from ses_ortak import PROJE_KOKU, wav_yaz
+
+
+def _kare_uret(f: int, boyut: tuple[int, int] = (270, 480), varyant: int = 0) -> Image.Image:
+    """Kare numarasına ve varyanta göre belirgin ama yumuşak değişen görüntü üretir."""
+    w, h = boyut
+    arr = np.empty((h, w, 3), dtype=np.uint8)
+    r = (30 + (f * 3 + varyant * 90)) % 256
+    g = (60 + (f * 2 + varyant * 50)) % 256
+    b = (200 - (f * 2 + varyant * 70)) % 256
+    arr[:, :, 0] = r
+    arr[:, :, 1] = g
+    arr[:, :, 2] = b
+    x = int((f * 3) % max(1, w - 70))
+    y = int((f * 4) % max(1, h - 90))
+    arr[y : y + 90, x : x + 70] = (255 - r, 255 - g, 255 - b)
+    if varyant:
+        arr[20:110, 20 : w - 20] = (250, 220, 40)
+    return Image.fromarray(arr, mode="RGB")
+
+
+def _png_ve_iz_yaz(
+    klasor: Path,
+    bas: int,
+    son: int,
+    boyut: tuple[int, int] = (270, 480),
+    varyant: int = 0,
+    siyah: bool = False,
+) -> tuple[Path, list[Path]]:
+    png_kl = klasor / "png"
+    iz_kl = klasor / "iz"
+    png_kl.mkdir(parents=True, exist_ok=True)
+    iz_kl.mkdir(parents=True, exist_ok=True)
+    jpegs: list[Path] = []
+    for idx, f in enumerate(range(bas, son)):
+        im = Image.new("RGB", boyut, (0, 0, 0)) if siyah else _kare_uret(f, boyut, varyant)
+        im.save(png_kl / f"{idx:05d}.png")
+        jp = iz_kl / f"{f:05d}.jpg"
+        im.save(jp, format="JPEG", quality=88)
+        jpegs.append(jp)
+    return png_kl, jpegs
+
+
+def _mp4_kodla(png_kl: Path, cikti: Path, wav: Path | None = None) -> None:
+    args: list[object] = ["-framerate", "30", "-i", (png_kl / "%05d.png").resolve()]
+    if wav is not None:
+        args += ["-i", wav.resolve(), "-map", "0:v", "-map", "1:a"]
+    else:
+        args += ["-map", "0:v"]
+    args += [
+        "-c:v", "libx264", "-crf", "16", "-g", "60", "-bf", "3",
+        "-pix_fmt", "yuv420p",
+        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+    ]
+    if wav is not None:
+        args += ["-c:a", "aac", "-b:a", "192k"]
+    args += ["-movflags", "+faststart", cikti.resolve()]
+    parca._ff(*args)
+
+
+class TestIfadeVeSahneler(unittest.TestCase):
+    def test_ifade_coz_gecerli(self) -> None:
+        adlar = {"T": 60 / 90, "SURE_SN": 50 * (60 / 90)}
+        self.assertAlmostEqual(parca.ifade_coz("4 * T", adlar), 8 / 3)
+        self.assertAlmostEqual(parca.ifade_coz("SURE_SN - 3 * T + 1.5", adlar), 50 * (60 / 90) - 2.0 + 1.5)
+        self.assertAlmostEqual(parca.ifade_coz("-3 + (2 * 5) / 4"), -0.5)
+
+    def test_ifade_coz_guvensiz_red(self) -> None:
+        for kotu in (
+            "__import__('os').system('echo hi')",
+            "eval('1+1')",
+            "2 ** 10",
+            "5 // 2",
+            "True + 1",
+            "BILINMEYEN * 2",
+            "1 / 0",
+            "1 +",
+            "[1, 2]",
+        ):
+            with self.subTest(ifade=kotu):
+                with self.assertRaises(parca.ParcaHata):
+                    parca.ifade_coz(kotu, {"T": 1.0})
+
+    def test_tum_videolarda_sahneler_kesintisiz(self) -> None:
+        kok = PROJE_KOKU / "src/videolar"
+        videolar = sorted(
+            d.name for d in kok.iterdir()
+            if d.is_dir() and (d / "Video.tsx").is_file() and (d / "esitleme.json").is_file()
+        )
+        self.assertIn("ornek", videolar)
+        for vid in videolar:
+            with self.subTest(video=vid):
+                toplam, sahneler = parca.sahneleri_oku(vid)
+                self.assertGreater(toplam, 0)
+                self.assertGreater(len(sahneler), 0)
+                self.assertEqual(sahneler[0][0], 0)
+                self.assertEqual(sahneler[-1][1], toplam)
+                for (a1, b1), (a2, b2) in zip(sahneler, sahneler[1:]):
+                    self.assertLess(a1, b1)
+                    self.assertEqual(b1, a2)
+                self.assertLess(sahneler[-1][0], sahneler[-1][1])
+
+    def test_aralik_genislet_ve_birlestir(self) -> None:
+        k = [0, 60, 120]
+        self.assertEqual(parca.aralik_genislet([(0, 10)], k, 150), [(0, 60)])
+        self.assertEqual(parca.aralik_genislet([(0, 60)], k, 150), [(0, 60)])
+        self.assertEqual(parca.aralik_genislet([(60, 61)], k, 150), [(60, 120)])
+        self.assertEqual(parca.aralik_genislet([(130, 150)], k, 150), [(120, 150)])
+        self.assertEqual(parca.aralik_genislet([(10, 50), (60, 70)], k, 150), [(0, 120)])
+        self.assertEqual(parca.aralik_genislet([(10, 70), (50, 90)], k, 150), [(0, 120)])
+        self.assertEqual(parca.aralik_genislet([(10, 20), (130, 140)], k, 150), [(0, 60), (120, 150)])
+
+
+class TestIz(unittest.TestCase):
+    @staticmethod
+    def _jpeg(leke: tuple[int, int, int] | None = None, boy: int = 1) -> bytes:
+        im = Image.new("RGB", (270, 480), (120, 120, 120))
+        if leke:
+            im.paste(leke, (100, 200, 100 + boy, 200 + boy))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=90)
+        return b.getvalue()
+
+    def test_render_titremesi_sayilmaz_gercek_fark_sayilir(self) -> None:
+        asil = self._jpeg()
+        self.assertFalse(parca.kare_degisti(asil, asil))
+        self.assertFalse(parca.kare_degisti(asil, self._jpeg((128, 126, 124), 2)))
+        self.assertTrue(parca.kare_degisti(asil, self._jpeg((255, 58, 32), 3)))
+        self.assertTrue(parca.kare_degisti(asil, self._jpeg((130, 130, 130), 40)))
+
+    def test_iz_kaydi_mp4_degisince_bayatlar(self) -> None:
+        with tempfile.TemporaryDirectory() as t:
+            hedef = Path(t) / "v.mp4"
+            hedef.write_bytes(b"bir")
+            self.assertEqual(parca._iz_durum(hedef, 2), (None, "yok"))
+            parca._iz_yaz(hedef, [b"a", b"b"])
+            self.assertEqual(parca._iz_durum(hedef, 2), ([b"a", b"b"], "geçerli"))
+            hedef.write_bytes(b"iki")
+            self.assertEqual(parca._iz_durum(hedef, 2), (None, "bayat"))
+
+
+class TestYamala(unittest.TestCase):
+    _tmp: tempfile.TemporaryDirectory[str]
+    _kok: Path
+    _ana: Path
+    _anahtarlar: list[int]
+    _orta_aralik: tuple[int, int]
+    _ilk_aralik: tuple[int, int]
+    _son_aralik: tuple[int, int]
+    _iyi_orta: tuple[Path, list[Path]]
+    _iyi_ilk: tuple[Path, list[Path]]
+    _iyi_son: tuple[Path, list[Path]]
+    _eksik_mp4: Path
+    _siyah_mp4: Path
+    _boyut_mp4: Path
+    _yanlis_mp4: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="parca_test_")
+        cls._kok = Path(cls._tmp.name)
+
+        # 5 saniyelik (150 kare) stereo sinüs WAV
+        sr = 48000
+        t = np.arange(5 * sr, dtype=np.float64) / sr
+        wav = cls._kok / "ses.wav"
+        wav_yaz(wav, np.column_stack([0.2 * np.sin(2 * np.pi * 440 * t), 0.2 * np.sin(2 * np.pi * 660 * t)]), sr=sr)
+
+        png_ana, _ = _png_ve_iz_yaz(cls._kok / "ana_src", 0, 150, varyant=0)
+        cls._ana = cls._kok / "ana.mp4"
+        _mp4_kodla(png_ana, cls._ana, wav=wav)
+
+        _, v_pkt, _ = parca._probe(cls._ana)
+        cls._anahtarlar = parca._anahtar_kareler(v_pkt)
+        assert len(cls._anahtarlar) >= 3 and len(v_pkt) == 150, f"Beklenmeyen anahtar kareler: {cls._anahtarlar}"
+        cls._ilk_aralik = (cls._anahtarlar[0], cls._anahtarlar[1])
+        cls._orta_aralik = (cls._anahtarlar[1], cls._anahtarlar[2])
+        cls._son_aralik = (cls._anahtarlar[-1], 150)
+
+        def _hazirla(ad: str, bas: int, son: int, **kw: object) -> tuple[Path, list[Path]]:
+            p_kl, jpegs = _png_ve_iz_yaz(cls._kok / ad, bas, son, **kw)  # type: ignore[arg-type]
+            mp4 = cls._kok / f"{ad}.mp4"
+            _mp4_kodla(p_kl, mp4)
+            return mp4, jpegs
+
+        cls._iyi_ilk = _hazirla("iyi_ilk", *cls._ilk_aralik, varyant=1)
+        cls._iyi_orta = _hazirla("iyi_orta", *cls._orta_aralik, varyant=1)
+        cls._iyi_son = _hazirla("iyi_son", *cls._son_aralik, varyant=1)
+
+        a, b = cls._orta_aralik
+        cls._eksik_mp4, _ = _hazirla("eksik", a, b - 2, varyant=1)
+        cls._siyah_mp4, _ = _hazirla("siyah", a, b, siyah=True)
+        cls._boyut_mp4, _ = _hazirla("boyut", a, b, boyut=(180, 320), varyant=1)
+        cls._yanlis_mp4, _ = _hazirla("yanlis", a, b, varyant=2)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def _yeni_hedef(self, ad: str = "video") -> tuple[Path, Path]:
+        kl = Path(tempfile.mkdtemp(dir=self._kok))
+        hedef = kl / f"{ad}.mp4"
+        shutil.copy2(self._ana, hedef)
+        return hedef, kl / "is"
+
+    def test_iyi_parca_yama_ve_yedek(self) -> None:
+        hedef, is_kl = self._yeni_hedef()
+        _, eski_v, eski_a = parca._probe(hedef)
+        eski_md5, _ = parca._coz_ve_denetle(hedef)
+        a, b = self._orta_aralik
+
+        parca.yamala(hedef, [(a, b, self._iyi_orta[0], self._iyi_orta[1])], is_kl)
+
+        _, yeni_v, yeni_a = parca._probe(hedef)
+        yeni_md5, _ = parca._coz_ve_denetle(hedef)
+        self.assertEqual(len(yeni_v), 150)
+        self.assertEqual(
+            [(p.get("pts_time"), p.get("data_hash")) for p in eski_a],
+            [(p.get("pts_time"), p.get("data_hash")) for p in yeni_a],
+        )
+        for i in range(150):
+            if not (a <= i < b):
+                if "K" not in eski_v[i]["flags"]:  # anahtar karelere SPS/PPS başlığı eklenir
+                    self.assertEqual(yeni_v[i].get("data_hash"), eski_v[i].get("data_hash"))
+                self.assertEqual(yeni_md5[i], eski_md5[i])
+        self.assertTrue(any(yeni_md5[i] != eski_md5[i] for i in range(a, b)))
+        yedekler = list((hedef.parent / ".yedek").glob("video-*.mp4"))
+        self.assertEqual(len(yedekler), 1)
+
+    def test_bozuk_parcalar_reddedilir_hedef_degismez(self) -> None:
+        a, b = self._orta_aralik
+        beklenen_iz = self._iyi_orta[1]
+        for ad, mp4, neden in (
+            ("eksik_kare", self._eksik_mp4, "kare sayısı yanlış"),
+            ("siyah", self._siyah_mp4, "İçerik uyuşmuyor"),
+            ("farkli_boyut", self._boyut_mp4, "uyuşmuyor"),
+            ("yanlis_icerik", self._yanlis_mp4, "İçerik uyuşmuyor"),
+        ):
+            with self.subTest(senaryo=ad):
+                hedef, is_kl = self._yeni_hedef()
+                once_md5 = parca._dosya_md5(hedef)
+                with self.assertRaisesRegex(parca.ParcaHata, neden):
+                    parca.yamala(hedef, [(a, b, mp4, beklenen_iz)], is_kl)
+                self.assertEqual(parca._dosya_md5(hedef), once_md5)
+                self.assertFalse((hedef.parent / ".yedek").exists())
+
+    def test_ilk_son_ve_iki_ayri_aralik(self) -> None:
+        # İlk aralık
+        h1, is1 = self._yeni_hedef()
+        a1, b1 = self._ilk_aralik
+        parca.yamala(h1, [(a1, b1, self._iyi_ilk[0], self._iyi_ilk[1])], is1)
+        self.assertEqual(len(parca._probe(h1)[1]), 150)
+
+        # Son aralık
+        h2, is2 = self._yeni_hedef()
+        a2, b2 = self._son_aralik
+        parca.yamala(h2, [(a2, b2, self._iyi_son[0], self._iyi_son[1])], is2)
+        self.assertEqual(len(parca._probe(h2)[1]), 150)
+
+        # İki ayrı aralık aynı anda (ilk + son, orta dokunulmaz)
+        h3, is3 = self._yeni_hedef()
+        _, eski_v, _ = parca._probe(h3)
+        parca.yamala(
+            h3,
+            [
+                (a1, b1, self._iyi_ilk[0], self._iyi_ilk[1]),
+                (a2, b2, self._iyi_son[0], self._iyi_son[1]),
+            ],
+            is3,
+        )
+        _, yeni_v, _ = parca._probe(h3)
+        self.assertEqual(len(yeni_v), 150)
+        for i in range(b1, a2):
+            if "K" in eski_v[i]["flags"]:
+                continue
+            self.assertEqual(yeni_v[i].get("data_hash"), eski_v[i].get("data_hash"))
+
+    def test_yedek_siniri_uc_ve_baska_dosya_korunur(self) -> None:
+        hedef, _ = self._yeni_hedef("hedefA")
+        yedek_kl = hedef.parent / ".yedek"
+        yedek_kl.mkdir(parents=True, exist_ok=True)
+        baska = yedek_kl / "baska-20200101-000000.mp4"
+        ozel = yedek_kl / "hedefA-ozel.mp4"
+        baska.write_bytes(b"baska")
+        ozel.write_bytes(b"ozel")
+
+        a, b = self._orta_aralik
+        for tur in range(5):
+            parca.yamala(hedef, [(a, b, self._iyi_orta[0], self._iyi_orta[1])], hedef.parent / f"is_{tur}")
+
+        hedef_yedekleri = [
+            p for p in yedek_kl.iterdir()
+            if p.name.startswith("hedefA-") and p.name != ozel.name
+        ]
+        self.assertEqual(len(hedef_yedekleri), 3)
+        self.assertTrue(baska.is_file())
+        self.assertTrue(ozel.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

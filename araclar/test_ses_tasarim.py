@@ -1,0 +1,314 @@
+"""ses_tasarim.py Earshot ve kütüphane efekt kaynağı birim testleri."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ses_tasarim as st
+from ses_ortak import ORNEK_HIZI, db_to_lin, wav_yaz
+
+
+def _darbe_wav_yaz(
+    yol: Path,
+    sure_sn: float,
+    tepe_sn: float,
+    genlik: float = 0.6,
+    bas_genlik: float = 0.0,
+    sr: int = ORNEK_HIZI,
+) -> None:
+    """Belirli saniyede kesin tepe içeren 48 kHz stereo 16-bit WAV yazar."""
+    n = int(round(sure_sn * sr))
+    veri = np.zeros((n, 2), dtype=np.float64)
+    if bas_genlik > 0.0:
+        veri[: min(n, 32)] = bas_genlik
+    idx = min(n - 1, max(0, int(round(tepe_sn * sr))))
+    veri[idx] = genlik
+    wav_yaz(yol, veri, sr=sr, bit=16)
+
+
+def _katalog_yaz(klasor: Path, efektler: dict[str, Any]) -> None:
+    """Yapay Earshot katalog.json dosyası yazar."""
+    veri = {
+        "surum": "1.0.0",
+        "commit": "613c86743cc912c1dbbbf7a8c54ac472184b5b05",
+        "efektler": efektler,
+    }
+    (klasor / "katalog.json").write_text(json.dumps(veri), encoding="utf-8")
+
+
+def _tepe_sn(sinyal: np.ndarray, sr: int = ORNEK_HIZI) -> float:
+    """Stereo sinyalde mutlak en yüksek örneğin zamanını (saniye) döndürür."""
+    return float(np.argmax(np.abs(sinyal).max(axis=1))) / float(sr)
+
+
+class TestEarshotMiks(unittest.TestCase):
+    def setUp(self) -> None:
+        self._gecici = tempfile.TemporaryDirectory()
+        self.kok = Path(self._gecici.name)
+        self.earshot = self.kok / "earshot"
+        self.kutuphane = self.kok / "kutuphane"
+        self.earshot.mkdir()
+        self.kutuphane.mkdir()
+
+        st._onbellek.clear()
+        st._earshot_onbellek.clear()
+
+        self._yama_earshot = mock.patch.object(st, "EARSHOT_KLASORU", self.earshot)
+        self._yama_kutuphane = mock.patch.object(st, "KUTUPHANE", self.kutuphane)
+        self._yama_earshot.start()
+        self._yama_kutuphane.start()
+
+        # Yapay Earshot WAV'ları ve kataloğu
+        _darbe_wav_yaz(self.earshot / "whoosh-1.wav", sure_sn=0.80, tepe_sn=0.40, genlik=0.4)
+        _darbe_wav_yaz(self.earshot / "kesik-1.wav", sure_sn=0.20, tepe_sn=0.05, genlik=0.5, bas_genlik=0.1)
+        _darbe_wav_yaz(self.earshot / "kesik-2.wav", sure_sn=0.20, tepe_sn=0.11, genlik=0.7, bas_genlik=0.1)
+        _darbe_wav_yaz(self.earshot / "riser-1.wav", sure_sn=1.60, tepe_sn=1.40, genlik=0.6)
+        _darbe_wav_yaz(self.earshot / "vurus-1.wav", sure_sn=0.30, tepe_sn=0.01, genlik=0.5, bas_genlik=0.2)
+
+        self.katalog_efektler: dict[str, Any] = {
+            "whoosh": {
+                "ses": "whoosh",
+                "hedefTepeSn": 0.25,
+                "varyantlar": [
+                    {"dosya": "whoosh-1.wav", "tohum": 0, "tepeSn": 0.40, "kazancDb": 2.0, "sha256": "0"}
+                ],
+            },
+            "kesik": {
+                "ses": "cut",
+                "hedefTepeSn": None,
+                "varyantlar": [
+                    {"dosya": "kesik-1.wav", "tohum": 0, "tepeSn": 0.05, "kazancDb": 0.0, "sha256": "1"},
+                    {"dosya": "kesik-2.wav", "tohum": 1, "tepeSn": 0.11, "kazancDb": 0.0, "sha256": "2"},
+                ],
+            },
+            "riser": {
+                "ses": "riser",
+                "hedefTepeSn": 1.50,
+                "varyantlar": [
+                    {"dosya": "riser-1.wav", "tohum": 0, "tepeSn": 1.40, "kazancDb": 0.0, "sha256": "3"}
+                ],
+            },
+            "vurus": {
+                "ses": "hit",
+                "hedefTepeSn": None,
+                "varyantlar": [
+                    {"dosya": "vurus-1.wav", "tohum": 0, "tepeSn": 0.01, "kazancDb": 0.0, "sha256": "4"}
+                ],
+            },
+        }
+        _katalog_yaz(self.earshot, self.katalog_efektler)
+
+    def tearDown(self) -> None:
+        self._yama_earshot.stop()
+        self._yama_kutuphane.stop()
+        st._onbellek.clear()
+        st._earshot_onbellek.clear()
+        self._gecici.cleanup()
+
+    def test_tepe_hizali_ses_dogru_anda_oturur(self) -> None:
+        toplam = 3 * ORNEK_HIZI
+        olaylar = [{"t": 1.0, "efekt": "whoosh", "db": 0.0}]
+        kanal = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(1), efekt_kaynak="earshot", video_id="vid1"
+        )
+        self.assertAlmostEqual(_tepe_sn(kanal), 1.25, delta=0.001)
+        beklenen_tepe = 0.4 * db_to_lin(2.0) * db_to_lin(-1.5)
+        self.assertAlmostEqual(float(np.abs(kanal).max()), beklenen_tepe, delta=0.005)
+
+    def test_baslangic_hizali_ses_t_aninda_baslar(self) -> None:
+        toplam = 2 * ORNEK_HIZI
+        olaylar = [{"t": 0.80, "efekt": "vurus", "db": 0.0}]
+        kanal = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(2), efekt_kaynak="earshot", video_id="vid1"
+        )
+        ilk_ornek = int(np.argmax(np.abs(kanal).max(axis=1) > 1e-4))
+        self.assertAlmostEqual(ilk_ornek / ORNEK_HIZI, 0.80, delta=0.001)
+        self.assertAlmostEqual(_tepe_sn(kanal), 0.81, delta=0.001)
+
+    def test_sifir_civari_tepe_hizali_ses_kirpilir_ve_tepe_korunur(self) -> None:
+        toplam = 2 * ORNEK_HIZI
+        # bas_sn = 0.02 + 0.25 - 0.40 = -0.13 < 0; baştan kırpılır, tepe 0.27 sn'de kalır
+        olaylar = [{"t": 0.02, "efekt": "whoosh", "db": 0.0}]
+        kanal = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(3), efekt_kaynak="earshot", video_id="vid1"
+        )
+        self.assertAlmostEqual(_tepe_sn(kanal), 0.27, delta=0.001)
+
+    def test_art_arda_ayni_efekt_farkli_varyant_secer(self) -> None:
+        toplam = 3 * ORNEK_HIZI
+        olaylar = [
+            {"t": 0.50, "efekt": "kesik", "db": 0.0},
+            {"t": 1.50, "efekt": "kesik", "db": 0.0},
+        ]
+        kanal = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(4), efekt_kaynak="earshot", video_id="vid1"
+        )
+        ilk_parca = kanal[int(0.50 * ORNEK_HIZI) : int(0.80 * ORNEK_HIZI)]
+        ikinci_parca = kanal[int(1.50 * ORNEK_HIZI) : int(1.80 * ORNEK_HIZI)]
+        self.assertNotAlmostEqual(_tepe_sn(ilk_parca), _tepe_sn(ikinci_parca), delta=0.01)
+
+    def test_ayni_girdi_ayni_cikti(self) -> None:
+        toplam = 3 * ORNEK_HIZI
+        olaylar = [
+            {"t": 0.50, "efekt": "kesik", "db": -1.0},
+            {"t": 1.20, "efekt": "whoosh", "db": 0.0},
+            {"t": 1.80, "efekt": "tik", "db": -2.0},
+        ]
+        a = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(99), efekt_kaynak="earshot", video_id="vid-det"
+        )
+        b = st._olaylari_yerlestir(
+            toplam, olaylar, np.random.SeedSequence(99), efekt_kaynak="earshot", video_id="vid-det"
+        )
+        self.assertTrue(np.array_equal(a, b))
+
+    def test_hiza_tepe_riser_ayni_andaki_vurusla_seyreltmeden_sag_cikar(self) -> None:
+        katalog = st._earshot_katalog_oku()
+        olaylar = [
+            {"t": 3.0, "efekt": "riser", "db": 0.0, "hiza": "tepe"},
+            {"t": 3.0, "efekt": "vurus", "db": 0.0},
+        ]
+        hizali = st._hiza_uygula(olaylar, "earshot", katalog)
+        seyrek = st._seyrelt(hizali)
+        self.assertEqual([o["efekt"] for o in seyrek], ["riser", "vurus"])
+        self.assertAlmostEqual(float(seyrek[0]["t"]), 1.5, places=6)
+
+        # İkinci kez kaydırılmamalı: yalnız riser yerleştirildiğinde tepe 3.0 sn'de oturmalı
+        kanal = st._olaylari_yerlestir(
+            5 * ORNEK_HIZI,
+            [seyrek[0]],
+            np.random.SeedSequence(5),
+            efekt_kaynak="earshot",
+            video_id="vid-r",
+            katalog=katalog,
+        )
+        self.assertAlmostEqual(_tepe_sn(kanal), 3.0, delta=0.001)
+
+    def test_hatalar(self) -> None:
+        toplam = 2 * ORNEK_HIZI
+        tohum = np.random.SeedSequence(6)
+
+        # Geçersiz kaynak
+        with self.assertRaises(ValueError) as cm:
+            st._olaylari_yerlestir(toplam, [], tohum, efekt_kaynak="bilinmeyen")
+        self.assertIn("kutuphane", str(cm.exception))
+        self.assertIn("earshot", str(cm.exception))
+
+        # Kütüphanede hiza: tepe
+        with self.assertRaises(ValueError):
+            st._olaylari_yerlestir(
+                toplam,
+                [{"t": 1.0, "efekt": "riser", "hiza": "tepe"}],
+                tohum,
+                efekt_kaynak="kutuphane",
+            )
+
+        # Geçersiz hiza değeri
+        with self.assertRaises(ValueError):
+            st._olaylari_yerlestir(
+                toplam,
+                [{"t": 1.0, "efekt": "riser", "hiza": "son"}],
+                tohum,
+                efekt_kaynak="earshot",
+            )
+
+        # hedefTepeSn'si null olan efekte hiza: tepe
+        with self.assertRaises(ValueError):
+            st._olaylari_yerlestir(
+                toplam,
+                [{"t": 1.0, "efekt": "vurus", "hiza": "tepe"}],
+                tohum,
+                efekt_kaynak="earshot",
+            )
+
+        # Eksik WAV
+        (self.earshot / "vurus-1.wav").unlink()
+        st._earshot_onbellek.clear()
+        with self.assertRaises(FileNotFoundError) as cm_wav:
+            st._olaylari_yerlestir(
+                toplam,
+                [{"t": 0.5, "efekt": "vurus"}],
+                tohum,
+                efekt_kaynak="earshot",
+            )
+        self.assertIn("npm run efekt", str(cm_wav.exception))
+
+        # Eksik katalog
+        (self.earshot / "katalog.json").unlink()
+        with self.assertRaises(FileNotFoundError) as cm_kat:
+            st._olaylari_yerlestir(
+                toplam,
+                [{"t": 0.5, "efekt": "kesik"}],
+                tohum,
+                efekt_kaynak="earshot",
+            )
+        self.assertIn("npm run efekt", str(cm_kat.exception))
+
+    def test_earshot_kipinde_kutuphane_okunmaz(self) -> None:
+        # Kütüphaneye bozuk dosyalar koy; okunsaydı wav_oku hata verirdi
+        (self.kutuphane / "kesik.wav").write_bytes(b"BOZUK_WAV_VERISI")
+        (self.kutuphane / "tik.wav").write_bytes(b"BOZUK_WAV_VERISI")
+
+        toplam = 2 * ORNEK_HIZI
+        olaylar = [
+            {"t": 0.3, "efekt": "kesik", "db": 0.0},
+            {"t": 0.9, "efekt": "tik", "db": 0.0},  # Katalogda yok -> efekt_uret
+        ]
+        with mock.patch.object(st, "_efekt_al", side_effect=AssertionError("_efekt_al çağrılmamalı")):
+            kanal = st._olaylari_yerlestir(
+                toplam, olaylar, np.random.SeedSequence(7), efekt_kaynak="earshot", video_id="vid-k"
+            )
+        self.assertGreater(float(np.abs(kanal).max()), 0.01)
+
+    def _main_calistir(self, vid: str) -> tuple[int, int, str, Path]:
+        """Kaynak alanı olmayan bir ses.json ile main'i çalıştırır: (kod, _efekt_al çağrısı, konsol, çıktı)."""
+        vid_klasor = self.kok / "src" / "videolar" / vid
+        vid_klasor.mkdir(parents=True)
+        ses_json = {
+            "sureSn": 1.5,
+            "bpm": 120,
+            "tarz": "gerilim",
+            "olaylar": [{"t": 0.4, "efekt": "tik", "db": 0.0}],
+        }
+        (vid_klasor / "ses.json").write_text(json.dumps(ses_json), encoding="utf-8")
+        cikti = self.kok / "ozel" / f"{vid}.wav"
+        t = np.arange(int(round(1.5 * ORNEK_HIZI)), dtype=np.float64) / ORNEK_HIZI
+        sahte_muzik = np.column_stack([0.1 * np.sin(2.0 * np.pi * 440.0 * t)] * 2)
+        buf = io.StringIO()
+        with (
+            mock.patch.object(st, "PROJE_KOKU", self.kok),
+            mock.patch.object(st, "MUZIK_KLASORU", self.kok / "muzik"),
+            mock.patch.object(st, "muzik_uret", return_value=sahte_muzik),
+            mock.patch.object(st, "_efekt_al", wraps=st._efekt_al) as sarmal,
+            contextlib.redirect_stdout(buf),
+        ):
+            kod = st.main([vid, "--cikti", str(cikti)])
+        return kod, sarmal.call_count, buf.getvalue(), cikti
+
+    def test_yeni_videoda_varsayilan_earshot(self) -> None:
+        kod, eski_cagri, konsol, cikti = self._main_calistir("yeni-video")
+        self.assertEqual((kod, eski_cagri), (0, 0))
+        self.assertIn("Efekt kaynağı: earshot", konsol)
+        self.assertTrue(cikti.is_file())
+
+    def test_eski_videoda_varsayilan_kutuphane(self) -> None:
+        self.assertEqual(len(st.ESKI_VIDEOLAR), 10)
+        kod, eski_cagri, konsol, cikti = self._main_calistir("tablo")
+        self.assertEqual((kod, eski_cagri), (0, 1))
+        self.assertIn("Efekt kaynağı: kutuphane (ElevenLabs; ücretsiz planda ticari hak yok)", konsol)
+        self.assertTrue(cikti.is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

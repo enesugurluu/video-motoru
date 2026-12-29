@@ -1,0 +1,47 @@
+# Yalnız motor paylaşılır. Kökte her şey kapalıdır; aşağıda tek tek açılanlar depoya girer.
+# Kendi videoların (src/videolar/<id>), seslendirmelerin, altyazıların ve çıktıların yerelde kalır.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/KULLANIM.md
+!/LICENSE
+!/UCUNCU_TARAF.md
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/remotion.config.ts
+!/docs/
+!/araclar/
+!/src/
+!/public/
+!/senaryolar/
+
+/src/*
+!/src/index.ts
+!/src/Root.tsx
+!/src/kit/
+!/src/videolar/
+/src/videolar/*
+!/src/videolar/ornek/
+# npm install boş olarak oluşturur, araclar/arsiv.py doldurur
+/src/kit/arsiv.json
+
+/public/*
+!/public/doku/
+!/public/ses/
+/public/ses/*
+!/public/ses/earshot/
+
+/senaryolar/*
+!/senaryolar/yazi-ornek.sahne.json
+
+# Eski ilk denemenin araçları ve kanala özel yayın metni
+/araclar/efekt_uret.py
+/araclar/miks.py
+/araclar/zaman_cevir.py
+/araclar/yayin_metni.py
+
+__pycache__/
+node_modules/
+*.tmp
