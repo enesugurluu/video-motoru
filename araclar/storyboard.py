@@ -39,7 +39,7 @@ def kelimeler(metin: str) -> list[str]:
 
 def nesne_adlari() -> set[str]:
     """Kayıt tablolarındaki (INSAN, ESYA) nesne adları."""
-    adlar: set[str] = {"ArsivFoto", "ArsivBelge", "DerinFoto"}
+    adlar: set[str] = {"ArsivFoto", "ArsivBelge", "DerinFoto", "DunyaHaritasi"}
     for dosya in ("insan.tsx", "esya.tsx"):
         metin = (PROJE_KOKU / "src/kit/nesne" / dosya).read_text("utf-8")
         tablo = re.search(r"export const (?:INSAN|ESYA)\b[^=]*=\s*\{(.*)\n\};", metin, re.S)

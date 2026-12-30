@@ -310,5 +310,25 @@ class TestEarshotMiks(unittest.TestCase):
         self.assertTrue(cikti.is_file())
 
 
+class TestKancaSesi(unittest.TestCase):
+    def test_yalniz_ilk_sahnenin_efektleri_degisir(self) -> None:
+        eski = [{"t": 0.1, "efekt": "vurus"}, {"t": 2.4, "efekt": "kesik"}, {"t": 5, "yazi": "fosfor"}]
+        yeni = [{"t": 1, "efekt": "damga"}]
+        self.assertEqual(st.kancayi_uygula(eski, yeni, 2.4), yeni + eski[1:])
+        self.assertEqual(len(eski), 3)
+
+    def test_ilk_sahne_disindaki_efekt_reddedilir(self) -> None:
+        with self.assertRaisesRegex(ValueError, "dışında"):
+            st.kancayi_uygula([], [{"t": 2.4, "efekt": "damga"}], 2.4)
+
+    def test_plan_kancayla_ve_kancasiz(self) -> None:
+        asil = st.plan_oku("ornek", False)["olaylar"]
+        kanca = st.plan_oku("ornek", False, kanca="soru")["olaylar"]
+        self.assertEqual([o for o in asil if o["t"] >= 2.4], [o for o in kanca if o["t"] >= 2.4])
+        self.assertNotEqual(asil, kanca)
+        with self.assertRaisesRegex(ValueError, "Olanlar: harita, soru"):
+            st.plan_oku("ornek", False, kanca="yok")
+
+
 if __name__ == "__main__":
     unittest.main()

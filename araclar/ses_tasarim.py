@@ -605,10 +605,28 @@ def _arguman_ayristir(argv: list[str]) -> argparse.Namespace:
         default=None,
         help="İsteğe bağlı çıkış WAV yolu (varsayılan: public/ses/miks/<id>.wav).",
     )
+    parser.add_argument(
+        "--kanca",
+        default=None,
+        help="İlk sahnenin efektlerini ses.kanca.json içindeki bu kancanınkilerle değiştirir.",
+    )
     return parser.parse_args(argv)
 
 
-def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None) -> dict[str, Any]:
+def kanca_olaylari(video_id: str) -> dict[str, list[dict[str, Any]]]:
+    """src/videolar/<id>/ses.kanca.json: {kanca: [olay, ...]}; zamanlar videonun başından saniye. Dosya yoksa boş."""
+    yol = PROJE_KOKU / "src" / "videolar" / video_id / "ses.kanca.json"
+    return json.loads(yol.read_text(encoding="utf-8")) if yol.is_file() else {}
+
+
+def kancayi_uygula(olaylar: list[dict[str, Any]], yeni: list[dict[str, Any]], son: float) -> list[dict[str, Any]]:
+    """İlk sahnenin (0..son) efektlerini kancanınkilerle değiştirir; sonrasına dokunmaz."""
+    if gec := [o for o in yeni if float(o["t"]) >= son]:
+        raise ValueError(f"Kanca efekti ilk sahnenin ({son:.2f} sn) dışında: t={gec[0]['t']}")
+    return yeni + [o for o in olaylar if float(o["t"]) >= son - 1e-6]
+
+
+def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None, kanca: str | None = None) -> dict[str, Any]:
     """Video ses planını (ses.esit.json varsa öncelikli) okur, doğrular ve tohumları üretir."""
     json_yolu = PROJE_KOKU / "src" / "videolar" / video_id / "ses.json"
     esit = json_yolu.with_name("ses.esit.json")  # araclar/esitle.py yazar
@@ -621,7 +639,15 @@ def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None
     sure_sn = float(veri["sureSn"])
     bpm = float(veri["bpm"])
     tarz = str(veri["tarz"]).strip().lower()
-    olaylar = yazi_ses.ac(list(veri.get("olaylar", [])))
+    ham_olaylar = list(veri.get("olaylar", []))
+    if kanca is not None:
+        import parca
+
+        kancalar = kanca_olaylari(video_id)
+        if kanca not in kancalar:
+            raise ValueError(f"ses.kanca.json içinde '{kanca}' yok. Olanlar: {', '.join(kancalar) or 'yok'}")
+        ham_olaylar = kancayi_uygula(ham_olaylar, kancalar[kanca], parca.sahneleri_oku(video_id)[1][0][1] / parca.FPS)
+    olaylar = yazi_ses.ac(ham_olaylar)
 
     ham_kaynak = (
         efekt_kaynak
@@ -664,7 +690,7 @@ def main(argv: list[str] | None = None) -> int:
     video_id = str(args.id)
 
     try:
-        plan = plan_oku(video_id, bool(args.ses_yolu), args.efekt_kaynak)
+        plan = plan_oku(video_id, bool(args.ses_yolu), args.efekt_kaynak, args.kanca)
         veri = plan["veri"]
         sure_sn = float(veri["sureSn"])
         bpm = float(veri["bpm"])

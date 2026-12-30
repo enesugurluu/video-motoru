@@ -226,6 +226,43 @@ Fotoğrafı, belgeyi ya da nesneyi yırtmak için `Kagit` ile sar:
 
 `Kagit` Chrome 149 ya da üstünü ister. Render bunu kendisi açar; Studio'da görünmezse `chrome://flags/#canvas-draw-element` ayarını aç.
 
+## Hareketli harita
+
+Gerçek ülke sınırlarını çizer: kamera gezer, ülke boyanır, rota ilerler.
+
+```tsx
+<Sahne bas={0} son={5} zemin={R.mavi}>
+  <DunyaHaritasi
+    kareler={[{t: 0, yer: [20, 30], km: 24000}, {t: 2, ulke: ['Türkiye', 'Almanya']}]}
+    vurgular={[{ulke: 'TUR', t: 1.5, etiket: true}]}
+    rotalar={[{yerler: [[28.98, 41.01], [13.4, 52.52]], t: 2, uc: 'ucak'}]}
+    noktalar={[{yer: [13.4, 52.52], ad: 'Berlin', t: 3.4, yon: 'ust'}]}
+  />
+</Sahne>
+```
+
+- Yerler `[boylam, enlem]` biçimindedir. Google Haritalar tersini verir (önce enlem), çevirerek yaz.
+- `kareler`: kameranın o saniyede baktığı yer. `ulke` kadraja sığdırır; tek `yer` için `km` (kadrajın genişliği) gerekir. Ülke, Türkçe adıyla ya da üç harfli koduyla (`TUR`) yazılır.
+- Deniz, sahnenin zeminidir. Koyu zeminde `tema="koyu"` kullan.
+- `rotalar`: `uc` `ok`, `ucak` ya da `yok`; `kesikli`; `sure`; `kavis` (0 düz).
+- Üstte yazı varsa `odak={[0.5, 0.62]}` haritayı aşağı alır. Yazıyı açık karanın üstüne koyma; koyu tema ya da levha kullan.
+- Kutup bölgeleri büyük görünür (Mercator); ülke alanlarını karşılaştırmak için kullanma. Antarktika yoktur.
+- Sınırlar Natural Earth'ün fiilî durum haritasıdır; Kırım Ukrayna içinde, KKTC ayrı gösterilir. Tartışmalı sınırları konu eden videoda haritayı kaynakla karşılaştır.
+
+## Kanca denemesi
+
+Aynı videonun farklı açılışlarını üretir; yalnız ilk sahne yeniden çizilir, asıl video değişmez.
+
+1. `src/videolar/<ad>/kancalar.tsx` içine açılışları yaz. Örnek: [src/videolar/ornek/kancalar.tsx](src/videolar/ornek/kancalar.tsx).
+2. Efektler de değişecekse `ses.kanca.json` ekle: `{"soru": [{"t": 0.9, "efekt": "damga"}]}`. Yazmazsan asıl videonun sesi kalır.
+3. `npm run parca -- kanca <ad>` hepsini, `npm run parca -- kanca <ad> soru` yalnız birini üretir.
+
+Videolar `cikti/kanca/<ad>--<kanca>.mp4`, yan yana karşılaştırma `cikti/kanca/<ad>.jpg` olur.
+
+- Açılış, ilk sahnenin süresi kadardır; `sure` ile kısaltırsan kalanında asıl sahne görünür.
+- Seslendirme bütün açılışlarda aynıdır. Söylenen ilk cümleyi değiştirmek için ayrı video gerekir.
+- Asıl videoyu yeniden ürettiysen kancaları da yeniden üret.
+
 ## Efekt seslerini değiştirmek
 
 Efektler hazır gelir, bu bölüm yalnız yenisini üretmek için gerekir. Ayrı ortamın kurulumu `araclar/earshot_gereksinim.txt` başında yazılıdır. Tarifi `araclar/earshot_tarif.json` içinde değiştir, sonra `npm run efekt` çalıştır.

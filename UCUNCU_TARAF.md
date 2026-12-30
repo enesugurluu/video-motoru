@@ -63,3 +63,7 @@ SOFTWARE.
 ## Paketler
 
 Remotion, React, yazı tipleri ve Python paketleri depoda bulunmaz; kurulumda kendi lisanslarıyla iner. Remotion'ın lisansı şirketler için ücretli olabilir: [remotion.dev/license](https://www.remotion.dev/license).
+
+## Natural Earth
+
+`src/kit/harita-veri.json`, [Natural Earth](https://www.naturalearthdata.com) 5.1.2 ülke sınırlarından (`ne_50m_admin_0_countries`) `araclar/harita_veri.py` ile üretildi. Natural Earth kamu malıdır. Değişiklikler: koordinatlar yuvarlandı, bazı adlar kısaltıldı, Antarktika çıkarıldı, Kırım Ukrayna'ya taşındı.

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 from PIL import Image
@@ -15,6 +16,31 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parca
 from ses_ortak import PROJE_KOKU, wav_yaz
+
+
+class TestKanca(unittest.TestCase):
+    def _oku(self, kod: str) -> list[str]:
+        with tempfile.TemporaryDirectory() as d:
+            kl = Path(d) / "src/videolar/v"
+            kl.mkdir(parents=True)
+            (kl / "kancalar.tsx").write_text(kod, "utf-8")
+            with mock.patch.object(parca, "PROJE_KOKU", Path(d)):
+                return parca.kancalari_oku("v")
+
+    def test_adlar_sirayla_okunur(self) -> None:
+        kod = "const X = {\n  yok: 1,\n};\nexport const KANCALAR: Record<string, Kanca> = {\n  soru: {Icerik: A},\n  'ters-kose': {\n    Icerik: B,\n    zemin: R.mavi,\n  },\n};\n"
+        self.assertEqual(self._oku(kod), ["soru", "ters-kose"])
+
+    def test_gecersiz_ad_ve_eksik_tablo(self) -> None:
+        with self.assertRaisesRegex(parca.ParcaHata, "Kanca adında"):
+            self._oku("export const KANCALAR = {\n  Soru_1: {Icerik: A},\n};\n")
+        with self.assertRaisesRegex(parca.ParcaHata, "okunamadı"):
+            self._oku("export const Baska = 1;\n")
+        with self.assertRaisesRegex(parca.ParcaHata, "Kanca dosyası yok"):
+            parca.kancalari_oku("boyle-video-yok")
+
+    def test_ornek_videonun_kancalari(self) -> None:
+        self.assertEqual(parca.kancalari_oku("ornek"), ["harita", "soru"])
 
 
 def _kare_uret(f: int, boyut: tuple[int, int] = (270, 480), varyant: int = 0) -> Image.Image:

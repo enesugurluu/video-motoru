@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {createContext, useContext, useEffect, useState} from 'react';
 import {AbsoluteFill, Img, Sequence, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {BOY, E, EN, FONT, KESIK_ACI, R, buyuk, ilerle, karis, olc, rast, useSn} from './temel';
 
@@ -18,16 +18,30 @@ export const FontKapisi: React.FC<{children: React.ReactNode}> = ({children}) =>
   return hazir ? <>{children}</> : null;
 };
 
+/** Kanca denemesi: videonun ilk sahnesinin yerine geçen açılış (src/videolar/<ad>/kancalar.tsx). */
+export type Kanca = {
+  Icerik: React.FC;
+  zemin?: string;
+  /** Saniye. Verilirse açılış bu kadar sürer, sonra asıl ilk sahne kaldığı yerden görünür. */
+  sure?: number;
+};
+export const KancaBaglami = createContext<Kanca | null>(null);
+const IlkSahne: React.FC<{kanca: Kanca; zemin?: string; children: React.ReactNode}> = ({kanca, zemin, children}) => {
+  const acik = useSn() < (kanca.sure ?? Infinity) - 1e-6;
+  return <AbsoluteFill style={{backgroundColor: acik ? kanca.zemin ?? zemin : zemin, overflow: 'hidden'}}>{acik ? <kanca.Icerik /> : children}</AbsoluteFill>;
+};
+
 /** Saniye cinsinden sahne. İçeride useSn() sahnenin başından sayar. */
 export const Sahne: React.FC<{bas: number; son: number; zemin?: string; children: React.ReactNode}> = ({bas, son, zemin, children}) => {
   const {fps} = useVideoConfig();
+  const kanca = useContext(KancaBaglami);
   const a = Math.round(bas * fps);
   const b = Math.round(son * fps);
   // Zaman katmanı kesirli kare verebilir: bitişi Sequence yerine burada kesiyoruz ki arada boş kare kalmasın.
   if (useCurrentFrame() >= b) return null;
   return (
     <Sequence from={a} durationInFrames={b - a + 1} layout="none">
-      <AbsoluteFill style={{backgroundColor: zemin, overflow: 'hidden'}}>{children}</AbsoluteFill>
+      {kanca && a === 0 ? <IlkSahne kanca={kanca} zemin={zemin}>{children}</IlkSahne> : <AbsoluteFill style={{backgroundColor: zemin, overflow: 'hidden'}}>{children}</AbsoluteFill>}
     </Sequence>
   );
 };

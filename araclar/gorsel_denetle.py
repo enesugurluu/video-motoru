@@ -1236,8 +1236,9 @@ def _paketle_doku(gecici_kl: Path) -> Path:
     return paket
 
 
-def _kareleri_topla(paket: Path, vid: str, kare_kl: Path, adim: int, *ek: str) -> tuple[dict[str, Any], dict[int, np.ndarray]]:
-    cmd = ["node", str(TOPLAYICI), str(paket), vid, str(kare_kl), str(adim), *ek]
+def _kareleri_topla(paket: Path, vid: str, kare_kl: Path, adim: int, *ek: str, ilk: int | None = None) -> tuple[dict[str, Any], dict[int, np.ndarray]]:
+    aralik = ["0", str(ilk - 1)] if ilk else []
+    cmd = ["node", str(TOPLAYICI), str(paket), vid, str(kare_kl), str(adim), *aralik, *ek]
     r = subprocess.run(cmd, cwd=PROJE_KOKU, capture_output=True)
     if r.returncode != 0:
         raise DenetimHata(f"{vid} ölçüm hatası ({r.returncode}):\n{_stderr_ozet(r.stderr or r.stdout)}")
@@ -1246,6 +1247,8 @@ def _kareleri_topla(paket: Path, vid: str, kare_kl: Path, adim: int, *ek: str) -
     if not olcum_yol.is_file():
         raise DenetimHata(f"olcum.json üretilemedi: {olcum_yol}")
     veri = json.loads(olcum_yol.read_text("utf-8"))
+    if ilk:
+        veri["kare"] = min(ilk, int(veri["kare"]))
     bos = [o["kare"] for o in veri["olcumler"] if not (o["yazilar"] or o["levhalar"] or o["zeminler"])]
     beklenen = len(range(0, int(veri["kare"]), adim))
     if bos or len(veri["olcumler"]) < beklenen:
@@ -1262,12 +1265,12 @@ def _kareleri_topla(paket: Path, vid: str, kare_kl: Path, adim: int, *ek: str) -
     return veri, kareler
 
 
-def video_denetle(vid: str, paket: Path, adim: int, cikti_kok: Path, is_kl: Path) -> list[Bulgu]:
+def video_denetle(vid: str, paket: Path, adim: int, cikti_kok: Path, is_kl: Path, ilk: int | None = None) -> list[Bulgu]:
     t0 = time.perf_counter()
     kare_kl = is_kl / f"kareler-{vid}"
     kare_kl.mkdir(parents=True, exist_ok=True)
     try:
-        veri, kareler = _kareleri_topla(paket, vid, kare_kl, adim)
+        veri, kareler = _kareleri_topla(paket, vid, kare_kl, adim, ilk=ilk)
         fps = float(veri.get("fps", FPS))
         toplam_kare = int(veri.get("kare", 0))
         olcumler = veri.get("olcumler", [])
@@ -1321,6 +1324,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Render öncesi görsel kusur denetçisi")
     ap.add_argument("hedef", help="Video kimliği veya 'hepsi'")
     ap.add_argument("--adim", type=int, default=5, help="Her N karede bir ölçüm (varsayılan 5)")
+    ap.add_argument("--ilk", type=int, default=None, help="Yalnız ilk N kareyi denetle")
     ap.add_argument("--paket", type=Path, default=None, help="Hazır Remotion bundle klasörü")
     ap.add_argument("--cikti", type=Path, default=None, help="Çıktı klasörü (varsayılan cikti/denetim)")
     args = ap.parse_args(argv)
@@ -1340,7 +1344,7 @@ def main(argv: list[str] | None = None) -> int:
         if not paket.is_dir():
             raise DenetimHata(f"Paket klasörü bulunamadı: {paket}")
         for vid in videolar:
-            bulgular = video_denetle(vid, paket, adim, cikti_kok, gecici_kl)
+            bulgular = video_denetle(vid, paket, adim, cikti_kok, gecici_kl, args.ilk)
             toplam_hata += sum(1 for b in bulgular if b["seviye"] == "hata")
         return 1 if toplam_hata > 0 else 0
     except DenetimHata as e:

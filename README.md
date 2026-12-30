@@ -16,6 +16,8 @@ Dikey kısa videoları (Reels, Shorts, TikTok; 1080×1920, 30 fps) koddan ürete
 - **Storyboard:** kod yazmadan önce sahneleri durağan kare olarak gösterir.
 - **Arşiv görseli:** Wikimedia Commons'tan lisansını denetleyerek görsel alır, künyesini yazar.
 - **Kâğıt ve baskı:** fotoğrafa gazete noktası, gravür çizgisi ya da iki renkli afiş görünümü verir; kâğıdı yırtar.
+- **Hareketli harita:** gerçek ülke sınırlarında gezer, ülke boyar, rota çizer. İnternet gerekmez.
+- **Kanca denemesi:** aynı videonun farklı açılışlarını, videoyu baştan çizmeden üretir.
 
 ## Gerekenler
 

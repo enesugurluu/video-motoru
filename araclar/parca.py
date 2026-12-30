@@ -9,6 +9,7 @@ Komutlar:
   parca.py iz <id>                        Mevcut MP4'ü doğrulayıp izini kaydeder
   parca.py ses <id>                       Görüntüye dokunmadan sesi wav ile değiştirir
   parca.py tam <id>                       Videoyu baştan üretir, sesi ve izi kaydeder
+  parca.py kanca <id> [kanca...]          Yalnız açılışı değişen kopyalar üretir (cikti/kanca/)
 Ortak: --hedef <mp4>
 """
 
@@ -555,9 +556,9 @@ def _iz_render(paket: Path, vid: str, klasor: Path, a: int, b: int) -> list[Path
     return [p for _, p in eslesen]
 
 
-def _gorsel_denetim(paket: Path, vid: str) -> bool:
+def _gorsel_denetim(paket: Path, vid: str, *ek: str) -> bool:
     """Render öncesi görsel denetim; render'ı durdurmaz, hata bulursa True döner."""
-    r = subprocess.run([sys.executable, "-X", "utf8", str(PROJE_KOKU / "araclar/gorsel_denetle.py"), vid, "--paket", str(paket)],
+    r = subprocess.run([sys.executable, "-X", "utf8", str(PROJE_KOKU / "araclar/gorsel_denetle.py"), vid, "--paket", str(paket), *ek],
                        cwd=PROJE_KOKU, capture_output=True, encoding="utf-8", errors="replace")
     print((r.stdout + r.stderr).strip())
     return r.returncode != 0
@@ -643,6 +644,89 @@ def _guncelle(vid: str, hedef: Path, araliklar: list[tuple[int, int]], toplam: i
     print(f"Güncellendi ({sum(b - a for a, b in genis)}/{toplam} kare): {ozet}")
 
 
+def kancalari_oku(vid: str) -> list[str]:
+    """src/videolar/<id>/kancalar.tsx içindeki KANCALAR tablosunun adları, dosyadaki sırayla."""
+    yol = PROJE_KOKU / "src/videolar" / vid / "kancalar.tsx"
+    if not yol.is_file():
+        raise ParcaHata(f"Kanca dosyası yok: {yol} (örnek: src/videolar/ornek/kancalar.tsx)")
+    tablo = re.search(r"^export const KANCALAR\b[^=]*=\s*\{\n(.*?)^\};", yol.read_text("utf-8"), re.S | re.M)
+    adlar = re.findall(r"^ {2}['\"]?([\w-]+)['\"]?\s*:", tablo.group(1), re.M) if tablo else []
+    if not adlar:
+        raise ParcaHata(f"{yol.name} içinde KANCALAR tablosu okunamadı")
+    if kotu := [a for a in adlar if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", a)]:
+        raise ParcaHata(f"Kanca adında yalnız küçük İngilizce harf, rakam ve tire olabilir: {kotu[0]}")
+    return adlar
+
+
+def _kanca_sesi(vid: str, kanca: str) -> str | None:
+    """Kancanın kendi efektleri varsa miksini üretip adını döndürür."""
+    import ses_tasarim
+
+    if kanca not in ses_tasarim.kanca_olaylari(vid):
+        return None
+    ad = f"{vid}--{kanca}"
+    cmd = [sys.executable, "-X", "utf8", str(PROJE_KOKU / "araclar/ses_tasarim.py"), vid, "--kanca", kanca,
+           "--cikti", str(PROJE_KOKU / "public/ses/miks" / f"{ad}.wav")]
+    soz = PROJE_KOKU / "seslendirme" / f"{vid}.wav"
+    if soz.is_file():
+        cmd += ["--ses", str(soz)]
+    r = subprocess.run(cmd, cwd=PROJE_KOKU, capture_output=True)
+    if r.returncode != 0:
+        raise ParcaHata(f"Kanca sesi üretilemedi ({kanca}):\n{_stderr_ozet(r.stderr or r.stdout)}")
+    return ad
+
+
+def _kanca_tablosu(vid: str, hedef: Path, adlar: list[str], son: int, is_kl: Path) -> Path:
+    """Asıl açılış ve üretilmiş bütün kancalar alt alta, aynı anlar yan yana."""
+    import storyboard
+
+    kl = PROJE_KOKU / "cikti/kanca"
+    anlar = [round(i * max(0, son - 12) / 5) for i in range(6)]  # sondaki geçiş karşılaştırmaya yaramaz
+    yollar, yazilar = [], []
+    for ad, mp4 in [("asıl", hedef), *((k, kl / f"{vid}--{k}.mp4") for k in adlar)]:
+        if not mp4.is_file():
+            continue
+        kareler = is_kl / f"tablo-{len(yollar)}"
+        kareler.mkdir()
+        _ff("-i", mp4.resolve(), "-map", "0:v", "-frames:v", son, "-vf", "scale=270:480:flags=area", "-start_number", 0, (kareler / "%05d.png").resolve())
+        yollar += [kareler / f"{i:05d}.png" for i in anlar]
+        yazilar += [(f"{ad}  {i / FPS:.1f} sn", "", "") for i in anlar]
+    storyboard._tablo(yollar, yazilar, kl / f"{vid}.jpg", sutun=6, en=250)
+    return kl / f"{vid}.jpg"
+
+
+def _kancalari_uret(vid: str, hedef: Path, secili: list[str], is_kl: Path) -> None:
+    """Bitmiş videonun kopyasında yalnız ilk sahneyi değiştirir. Asıl video ve izi değişmez."""
+    adlar = kancalari_oku(vid)
+    if yok := [k for k in secili if k not in adlar]:
+        raise ParcaHata(f"Kanca yok: {yok[0]}. Olanlar: {', '.join(adlar)}")
+    toplam, sahneler = sahneleri_oku(vid)
+    anahtarlar = _hedef_dogrula(hedef, toplam)
+    altyazi.kur(vid)
+    a, b = aralik_genislet([sahneler[0]], anahtarlar, toplam)[0]
+    if a != 0:
+        raise ParcaHata("İlk sahne videonun başında değil")
+    paket = _paketle(is_kl)
+    for k in secili or adlar:
+        ad = f"{vid}--{k}"
+        kl = is_kl / k
+        kl.mkdir()
+        kopya = kl / "kopya.mp4"
+        shutil.copy2(hedef, kopya)
+        _parca_render(paket, ad, kl / "parca.mp4", 0, b)
+        iz = _iz_render(paket, ad, kl / "iz", 0, b)
+        yamala(kopya, [(0, b, kl / "parca.mp4", iz)], kl / "is")
+        ses = _kanca_sesi(vid, k)
+        if ses:
+            _ses_ekle(kopya, ses, kl / "sesli.mp4")
+            kopya = kl / "sesli.mp4"
+        son = PROJE_KOKU / "cikti/kanca" / f"{ad}.mp4"
+        _yerine_koy(kopya, son)
+        print(f"{son.relative_to(PROJE_KOKU)}: {b / FPS:.1f} sn yeniden çizildi, {'efektleri kendine ait' if ses else 'ses asıl videonunki'}")
+        _gorsel_denetim(paket, ad, "--ilk", str(b))
+    print(f"Karşılaştırma: {_kanca_tablosu(vid, hedef, adlar, sahneler[0][1], is_kl).relative_to(PROJE_KOKU)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     utf8_konsol()
     t0 = time.perf_counter()
@@ -659,6 +743,9 @@ def main(argv: list[str] | None = None) -> int:
     p_a = alt.add_parser("aralik", parents=[ortak])
     p_a.add_argument("id")
     p_a.add_argument("aralik")
+    p_k = alt.add_parser("kanca", parents=[ortak])
+    p_k.add_argument("id")
+    p_k.add_argument("kancalar", nargs="*")
     p_d = alt.add_parser("degisen", parents=[ortak])
     p_d.add_argument("id")
     p_d.add_argument("--yalniz-bak", action="store_true")
@@ -732,6 +819,8 @@ def main(argv: list[str] | None = None) -> int:
                     yamala(hedef, parcalar, is_kl)
                     _gomulu_yaz(hedef, veri)
                     _iz_yaz(hedef, yeni_iz)
+        elif args.komut == "kanca":
+            _kancalari_uret(vid, hedef, args.kancalar, is_kl)
         elif args.komut == "iz":
             toplam, _ = sahneleri_oku(vid)
             _hedef_dogrula(hedef, toplam)

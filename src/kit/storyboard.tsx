@@ -3,14 +3,15 @@ import {AbsoluteFill, useCurrentFrame} from 'remotion';
 import {FontKapisi} from './bilesen';
 import {Denetim} from './denetim';
 import {ARSIV} from './arsiv';
+import {HARITA} from './harita';
 import {DerinFoto, DerinKamera, Katman, type DerinKare} from './derinlik';
 import {GecisCikis, GecisGiris, GecisNesnesi, type Gecis} from './gecis';
 import {HareketliYazi, type YaziTuru} from './hareketli-yazi';
 import {KesikBant, NESNELER as KIT, vurguTon} from './nesne';
 import {FONT, R, buyuk, olc} from './temel';
 
-/** Çizilmiş nesneler ve gerçek arşiv görselleri. */
-const NESNELER = {...KIT, ...ARSIV};
+/** Çizilmiş nesneler, gerçek arşiv görselleri ve harita. */
+const NESNELER = {...KIT, ...ARSIV, ...HARITA};
 
 type RenkAdi = 'kagit' | 'murekkep' | 'komur' | 'gri' | 'vurgu' | 'vurguKoyu' | 'vurguDerin' | 'vurguUstu';
 type VurguAdi = 'kirmizi' | 'sari' | 'mavi' | 'nane';
