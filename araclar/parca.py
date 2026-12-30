@@ -27,6 +27,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import wave
 import zipfile
@@ -44,6 +45,8 @@ from esitle import genislet
 from ses_ortak import PROJE_KOKU, utf8_konsol
 
 FPS = 30
+TARAYICI = 4
+SEKME = 2
 # Ölçüm (monopoly): aynı kod en çok 13, bir saniye kaymış kare en az 117, siyah kare en az 235.
 ICERIK_ESIK = 25.0
 KUTU = 12
@@ -503,10 +506,36 @@ def _altyazi_farki(hedef: Path, veri: dict, toplam: int) -> list[tuple[int, int]
     return [(max(0, math.floor(b * FPS) - 1), min(toplam, math.ceil(s * FPS) + 1)) for b, s in altyazi.fark(_gomulu_oku(hedef), veri)]
 
 
+def _tarayici_sayisi() -> int:
+    ham = os.environ.get("VIDEO_TARAYICI", "").strip()
+    if not ham:
+        return TARAYICI
+    if ham not in ("1", "2", "3", "4"):
+        raise ParcaHata(f"VIDEO_TARAYICI 1 ile 4 arasında olmalı: {ham!r}")
+    return int(ham)
+
+
+def _bolumler(a: int, b: int, tarayici: int | None = None) -> list[tuple[int, int]]:
+    t = _tarayici_sayisi() if tarayici is None else tarayici
+    n = max(1, min(t, (b - a) // 60))
+    return [(a + (b - a) * i // n, a + (b - a) * (i + 1) // n) for i in range(n)]
+
+
+def _bos_portlar(n: int) -> list[int]:
+    soketler: list[socket.socket] = []
+    try:
+        for _ in range(n):
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            soketler.append(s)
+            s.bind(("127.0.0.1", 0))
+        return [int(s.getsockname()[1]) for s in soketler]
+    finally:
+        for s in soketler:
+            s.close()
+
+
 def _bos_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    return _bos_portlar(1)[0]
 
 
 def _remotion(*args: object) -> None:
@@ -516,40 +545,215 @@ def _remotion(*args: object) -> None:
         raise ParcaHata(f"Remotion hata ({r.returncode}):\n{_stderr_ozet(r.stderr or r.stdout)}")
 
 
-def _paketle(is_kl: Path) -> Path:
-    pub_k = is_kl / "public"
-    pub_k.mkdir(parents=True, exist_ok=True)
-    pub_kaynak = PROJE_KOKU / "public"
-    if pub_kaynak.is_dir():
-        for oge in pub_kaynak.iterdir():
-            if oge.name == "ses":
+def _kaynak_ozeti(kok: Path) -> str:
+    """Pakete giren kaynak ve public (ses hariç) dosyalarının SHA-256 özetini hesaplar."""
+    src_kl = kok / "src"
+    if not src_kl.is_dir():
+        raise ParcaHata(f"Kaynak klasörü bulunamadı: {src_kl}")
+
+    def _hata(err: OSError) -> None:
+        raise err
+
+    dosyalar: list[tuple[str, Path]] = []
+    for dal, altlar, adlar in os.walk(src_kl, followlinks=True, onerror=_hata):
+        altlar.sort()
+        dal_p = Path(dal)
+        for ad in sorted(adlar):
+            yol = dal_p / ad
+            dosyalar.append((yol.relative_to(kok).as_posix(), yol))
+
+    pub_kl = kok / "public"
+    if pub_kl.is_dir():
+        for dal, altlar, adlar in os.walk(pub_kl, followlinks=True, onerror=_hata):
+            dal_p = Path(dal)
+            if dal_p == pub_kl and "ses" in altlar:
+                altlar.remove("ses")
+            altlar.sort()
+            for ad in sorted(adlar):
+                yol = dal_p / ad
+                dosyalar.append((yol.relative_to(kok).as_posix(), yol))
+
+    for ad in ("remotion.config.ts", "tsconfig.json", "package.json", "package-lock.json"):
+        yol = kok / ad
+        if yol.is_file():
+            dosyalar.append((ad, yol))
+
+    dosyalar.sort(key=lambda x: x[0])
+    h = hashlib.sha256()
+    for goreli, yol in dosyalar:
+        veri = yol.read_bytes()
+        h.update(goreli.encode("utf-8"))
+        h.update(b"\0")
+        h.update(str(len(veri)).encode("ascii"))
+        h.update(b"\0")
+        h.update(veri)
+    return h.hexdigest()
+
+
+def _eski_paketleri_temizle(onbellek: Path, haric: Path) -> None:
+    sinir = time.time() - 86400
+    try:
+        ogeler = list(onbellek.iterdir())
+    except OSError:
+        return
+    for oge in ogeler:
+        if oge == haric or not oge.is_dir():
+            continue
+        try:
+            if oge.stat().st_mtime >= sinir:
                 continue
-            hedef = pub_k / oge.name
-            if oge.is_dir():
-                shutil.copytree(oge, hedef)
+            if oge.name.startswith((".sil-", ".yeni-")):
+                shutil.rmtree(oge, ignore_errors=True)
             else:
-                shutil.copy2(oge, hedef)
-    paket = is_kl / "paket"
-    _remotion("bundle", f"--out-dir={paket}", f"--public-dir={pub_k}", "--log=error")
-    return paket
+                sil_yol = onbellek / f".sil-{os.getpid()}-{oge.name}"
+                os.rename(oge, sil_yol)
+                shutil.rmtree(sil_yol, ignore_errors=True)
+        except OSError:
+            continue
+
+
+def paketi_al(kok: Path | None = None) -> Path:
+    """Kaynak özetine göre Remotion paketini önbellekten döndürür; yoksa üretir."""
+    kok_p = (PROJE_KOKU if kok is None else Path(kok)).resolve()
+    onbellek = kok_p / ".gecici/paket"
+    try:
+        ozet = _kaynak_ozeti(kok_p)
+        for deneme in range(2):
+            hedef = onbellek / ozet[:16]
+            if hedef.is_dir():
+                try:
+                    os.utime(hedef, None)
+                except OSError:
+                    pass
+                else:
+                    if (hedef / "index.html").is_file():
+                        return hedef
+
+            onbellek.mkdir(parents=True, exist_ok=True)
+            gecici = Path(tempfile.mkdtemp(prefix=".yeni-", dir=onbellek))
+            try:
+                pub_k = gecici / "public"
+                pub_k.mkdir(parents=True, exist_ok=True)
+                pub_kaynak = kok_p / "public"
+                if pub_kaynak.is_dir():
+                    for oge in pub_kaynak.iterdir():
+                        if oge.name == "ses":
+                            continue
+                        h_oge = pub_k / oge.name
+                        if oge.is_dir():
+                            shutil.copytree(oge, h_oge)
+                        else:
+                            shutil.copy2(oge, h_oge)
+                paket = gecici / "paket"
+                _remotion("bundle", f"--out-dir={paket}", f"--public-dir={pub_k}", "--log=error")
+                son_ozet = _kaynak_ozeti(kok_p)
+                if son_ozet != ozet:
+                    if deneme == 0:
+                        ozet = son_ozet
+                        continue
+                    raise ParcaHata("Paketleme sırasında kaynak dosyalar değişti")
+                try:
+                    os.rename(paket, hedef)
+                except OSError:
+                    if not hedef.exists():
+                        raise
+                    if (hedef / "index.html").is_file():
+                        try:
+                            os.utime(hedef, None)
+                        except OSError:
+                            pass
+                    else:
+                        sil_yol = onbellek / f".sil-{os.getpid()}-{hedef.name}"
+                        if sil_yol.exists():
+                            shutil.rmtree(sil_yol, ignore_errors=True)
+                        os.rename(hedef, sil_yol)
+                        shutil.rmtree(sil_yol, ignore_errors=True)
+                        try:
+                            os.rename(paket, hedef)
+                        except OSError:
+                            if not (hedef / "index.html").is_file():
+                                raise
+            finally:
+                shutil.rmtree(gecici, ignore_errors=True)
+
+            _eski_paketleri_temizle(onbellek, hedef)
+            return hedef
+    except OSError as e:
+        raise ParcaHata(f"Paket önbelleği hatası: {e}") from e
+    raise ParcaHata("Paket üretilemedi")
 
 
 def _parca_render(paket: Path, vid: str, cikti: Path, a: int, b: int) -> None:
-    _remotion("render", paket, vid, cikti, f"--frames={a}-{b - 1}", "--muted",
-              '--props={"sesli":false}', "--gop=60", "--concurrency=10", f"--port={_bos_port()}", "--log=error")
+    bolumler = _bolumler(a, b)
+    portlar = _bos_portlar(len(bolumler))
+    yollar = [cikti] if len(bolumler) == 1 else [cikti.parent / f"{cikti.stem}_b{i}.mp4" for i in range(len(bolumler))]
+
+    def _ciz(ba: int, bb: int, port: int, yol: Path) -> None:
+        _remotion(
+            "render", paket, vid, yol, f"--frames={ba}-{bb - 1}", "--muted",
+            '--props={"sesli":false}', "--gop=60", f"--concurrency={SEKME}", f"--port={port}", "--log=error",
+        )
+
+    with ThreadPoolExecutor(len(bolumler)) as havuz:
+        futlar = [havuz.submit(_ciz, ba, bb, port, yol) for (ba, bb), port, yol in zip(bolumler, portlar, yollar)]
+        for f in futlar:
+            f.result()
+
+    if len(bolumler) == 1:
+        return
+
+    ilk_akis: dict | None = None
+    for (ba, bb), yol in zip(bolumler, yollar):
+        akis, v_pkt, _ = _probe(yol)
+        if len(v_pkt) != bb - ba:
+            raise ParcaHata(f"Bölüm [{ba}, {bb}) kare sayısı yanlış: {len(v_pkt)} != {bb - ba}")
+        if not v_pkt or "K" not in v_pkt[0].get("flags", ""):
+            raise ParcaHata(f"Bölüm [{ba}, {bb}) anahtar kare ile başlamıyor")
+        if not akis.get("extradata_hash"):
+            raise ParcaHata(f"Bölüm [{ba}, {bb}) extradata_hash eksik")
+        if ilk_akis is None:
+            ilk_akis = akis
+        else:
+            for alan in _AKIS_ALANLARI:
+                if akis.get(alan) != ilk_akis.get(alan):
+                    raise ParcaHata(f"Bölüm [{ba}, {bb}) {alan} uyuşmuyor: {akis.get(alan)} != {ilk_akis.get(alan)}")
+
+    liste = cikti.parent / f"{cikti.stem}_liste.txt"
+    liste.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in yollar), "utf-8")
+    _ff("-f", "concat", "-safe", "0", "-i", liste.resolve(), "-map", "0:v", "-c", "copy", cikti.resolve())
+    _zaman_denetle(_probe(cikti)[1], b - a)
 
 
 def _iz_render(paket: Path, vid: str, klasor: Path, a: int, b: int) -> list[Path]:
-    klasor.mkdir(parents=True, exist_ok=True)
-    _remotion("render", paket, vid, klasor, "--sequence", "--image-format=jpeg", "--scale=0.25",
-              f"--frames={a}-{b - 1}", '--props={"sesli":false}', "--concurrency=10", f"--port={_bos_port()}", "--log=error")
+    bolumler = _bolumler(a, b)
+    portlar = _bos_portlar(len(bolumler))
+    alt_klasorler = [klasor / f"b{i}" for i in range(len(bolumler))]
+    for alt_kl in alt_klasorler:
+        alt_kl.mkdir(parents=True, exist_ok=True)
+
+    def _ciz(ba: int, bb: int, port: int, alt_kl: Path) -> None:
+        _remotion(
+            "render", paket, vid, alt_kl, "--sequence", "--image-format=jpeg", "--scale=0.25",
+            f"--frames={ba}-{bb - 1}", '--props={"sesli":false}', f"--concurrency={SEKME}",
+            f"--port={port}", "--log=error",
+        )
+
+    with ThreadPoolExecutor(len(bolumler)) as havuz:
+        futlar = [
+            havuz.submit(_ciz, ba, bb, port, alt_kl)
+            for (ba, bb), port, alt_kl in zip(bolumler, portlar, alt_klasorler)
+        ]
+        for f in futlar:
+            f.result()
+
     eslesen: list[tuple[int, Path]] = []
-    for p in klasor.iterdir():
-        if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg"):
-            sayilar = re.findall(r"\d+", p.stem)
-            if not sayilar:
-                raise ParcaHata(f"İz dosyasında kare numarası yok: {p.name}")
-            eslesen.append((int(sayilar[-1]), p))
+    for alt_kl in alt_klasorler:
+        for p in alt_kl.iterdir():
+            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg"):
+                sayilar = re.findall(r"\d+", p.stem)
+                if not sayilar:
+                    raise ParcaHata(f"İz dosyasında kare numarası yok: {p.name}")
+                eslesen.append((int(sayilar[-1]), p))
     eslesen.sort(key=lambda x: x[0])
     if [n for n, _ in eslesen] != list(range(a, b)):
         raise ParcaHata(f"İz kareleri eksik/uyuşmuyor: beklenen {a}..{b - 1}, gelen {len(eslesen)}")
@@ -624,7 +828,7 @@ def _guncelle(vid: str, hedef: Path, araliklar: list[tuple[int, int]], toplam: i
         return
     genis = aralik_genislet(araliklar, anahtarlar, toplam)
     iz_veri, iz_hal = _iz_durum(hedef, toplam)
-    paket = _paketle(is_kl)
+    paket = paketi_al()
     parcalar: list[tuple[int, int, Path, list[Path]]] = []
     for i, (a, b) in enumerate(genis):
         p_mp4 = is_kl / f"parca_{i}.mp4"
@@ -706,7 +910,7 @@ def _kancalari_uret(vid: str, hedef: Path, secili: list[str], is_kl: Path) -> No
     a, b = aralik_genislet([sahneler[0]], anahtarlar, toplam)[0]
     if a != 0:
         raise ParcaHata("İlk sahne videonun başında değil")
-    paket = _paketle(is_kl)
+    paket = paketi_al()
     for k in secili or adlar:
         ad = f"{vid}--{k}"
         kl = is_kl / k
@@ -765,6 +969,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Süre: {time.perf_counter() - t0:.1f} sn")
             return 0
 
+        if args.komut != "ses":
+            _tarayici_sayisi()
+
         is_kl = PROJE_KOKU / ".gecici/parca-is" / f"{vid}-{os.getpid()}"
         is_kl.mkdir(parents=True, exist_ok=True)
 
@@ -791,7 +998,7 @@ def main(argv: list[str] | None = None) -> int:
             if iz_veri is None:
                 raise ParcaHata(f"İz {iz_hal}; önce 'parca.py iz {vid}' veya 'parca.py tam {vid}' çalıştırın.")
             veri = altyazi.kur(vid)
-            paket = _paketle(is_kl)
+            paket = paketi_al()
             jpegs = _iz_render(paket, vid, is_kl / "iz_tum", 0, toplam)
             yeni_iz = [p.read_bytes() for p in jpegs]
             farkli = [i for i in range(toplam) if kare_degisti(iz_veri[i], yeni_iz[i])]
@@ -825,7 +1032,7 @@ def main(argv: list[str] | None = None) -> int:
             toplam, _ = sahneleri_oku(vid)
             _hedef_dogrula(hedef, toplam)
             veri = altyazi.kur(vid)
-            paket = _paketle(is_kl)
+            paket = paketi_al()
             jpegs = _iz_render(paket, vid, is_kl / "iz_tum", 0, toplam)
             _, farklar = _coz_ve_denetle(hedef, {i: p for i, p in enumerate(jpegs)})
             _icerik_hatasi(farklar, "Kod MP4 ile uyuşmuyor, iz kaydedilmedi")
@@ -851,7 +1058,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.komut == "tam":
             toplam, _ = sahneleri_oku(vid)
             veri = altyazi.kur(vid)
-            paket = _paketle(is_kl)
+            paket = paketi_al()
             kusurlu = _gorsel_denetim(paket, vid)
             arsiv_hata, arsiv_uyari = arsiv.sorunlar(vid)
             sessiz = is_kl / "sessiz.mp4"

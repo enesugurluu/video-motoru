@@ -234,7 +234,7 @@ def _kaydir(metin: str, font: ImageFont.FreeTypeFont, en: int) -> list[str]:
 
 
 def _ciz(paket: Path, vid: str, klasor: Path, *ek: str) -> list[Path]:
-    parca._remotion("render", paket, vid, klasor, "--sequence", "--image-format=jpeg", "--scale=0.4", "--concurrency=6",
+    parca._remotion("render", paket, vid, klasor, "--sequence", "--image-format=jpeg", "--scale=0.4", "--concurrency=4",
                     f"--port={parca._bos_port()}", "--log=error", *ek)
     return sorted(klasor.glob("*.jp*g"), key=lambda p: int(re.findall(r"\d+", p.stem)[-1]))
 
@@ -300,7 +300,7 @@ def cikar(vid: str) -> Path:
         kl = Path(g)
         (kl / "veri.json").write_text(json.dumps({"veri": {**veri, "sahneler": acik}}, ensure_ascii=False), "utf-8")
         (kl / "k").mkdir()
-        olcum, resim = gorsel_denetle._kareleri_topla(parca._paketle(kl), "storyboard", kl / "k", 1, f"--props={kl / 'veri.json'}")
+        olcum, resim = gorsel_denetle._kareleri_topla(parca.paketi_al(), "storyboard", kl / "k", 1, f"--props={kl / 'veri.json'}")
         kareler = sorted((kl / "k").glob("kare-*.jpg"))
         if len(kareler) != len(acik):
             raise StoryboardHata(f"{len(acik)} kare beklenirken {len(kareler)} kare çıktı")
@@ -320,7 +320,7 @@ def katalog() -> Path:
     (PROJE_KOKU / ".gecici").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=PROJE_KOKU / ".gecici") as g:
         kl = Path(g)
-        kareler = _ciz(parca._paketle(kl), "katalog", kl / "k")
+        kareler = _ciz(parca.paketi_al(), "katalog", kl / "k")
         _tablo(kareler, [("", "", "")] * len(kareler), CIKTI / "katalog.jpg", sutun=6, en=400)
     return CIKTI / "katalog.jpg"
 
@@ -334,6 +334,8 @@ def main(argv: list[str] | None = None) -> int:
     alt.add_parser("katalog")
     a = ap.parse_args(argv)
     try:
+        if a.komut != "iskelet":
+            parca._tarayici_sayisi()
         (PROJE_KOKU / ".gecici").mkdir(exist_ok=True)
         yol = katalog() if a.komut == "katalog" else {"iskelet": iskelet, "cikar": cikar}[a.komut](a.id)
         print(f"Hazır: {yol.relative_to(PROJE_KOKU)}")

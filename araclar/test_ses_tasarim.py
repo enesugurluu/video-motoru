@@ -330,5 +330,40 @@ class TestKancaSesi(unittest.TestCase):
             st.plan_oku("ornek", False, kanca="yok")
 
 
+class TestMasterOlcum(unittest.TestCase):
+    def _olcum_say(self, sinyal: np.ndarray) -> tuple[np.ndarray, int, int, int]:
+        with (
+            mock.patch.object(st, "lufs_olc", wraps=st.lufs_olc) as lufs_m,
+            mock.patch.object(st, "true_peak_db", wraps=st.true_peak_db) as tp_m,
+            mock.patch.object(st, "_ileri_bakisli_sinirlayici", wraps=st._ileri_bakisli_sinirlayici) as sinir_m,
+        ):
+            cikti = st._master_isle(sinyal, sr=ORNEK_HIZI)
+        tur = sum(1 for c in sinir_m.call_args_list if c.kwargs.get("tavan_dbtp") == -1.40)
+        return cikti, tur, lufs_m.call_count, tp_m.call_count
+
+    def test_lufs_ve_tp_tekrar_olculmez(self) -> None:
+        t = np.arange(ORNEK_HIZI, dtype=np.float64) / ORNEK_HIZI
+        # Tek turda yakınsayan düz sinyal
+        duz = np.column_stack([0.2 * np.sin(2.0 * np.pi * 440.0 * t)] * 2)
+        _, tur_duz, lufs_duz, tp_duz = self._olcum_say(duz)
+        self.assertEqual(tur_duz, 1)
+        self.assertEqual(lufs_duz, tur_duz + 2)
+        self.assertEqual(tp_duz, tur_duz)
+
+        # Yüksek tepe faktörlü sinyal: sınırlayıcı birden çok tur zorlar
+        darbeli = np.zeros((ORNEK_HIZI, 2), dtype=np.float64)
+        darbe_n = int(0.002 * ORNEK_HIZI)
+        darbe = np.sin(2.0 * np.pi * 500.0 * np.arange(darbe_n, dtype=np.float64) / ORNEK_HIZI)
+        for an in (0.1, 0.3, 0.5, 0.7, 0.9):
+            bas = int(an * ORNEK_HIZI)
+            darbeli[bas : bas + darbe_n, 0] = darbe
+            darbeli[bas : bas + darbe_n, 1] = darbe
+        cikti, tur_darbe, lufs_darbe, tp_darbe = self._olcum_say(darbeli)
+        self.assertGreaterEqual(tur_darbe, 2)
+        self.assertEqual(lufs_darbe, tur_darbe + 2)
+        self.assertEqual(tp_darbe, tur_darbe)
+        self.assertTrue(np.all(np.isfinite(cikti)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -10,17 +10,28 @@ const CHROME = process.env.CHROME_YOLU || (existsSync(KURULU) ? KURULU : null);
 const CHROME_MODE = CHROME ? 'chrome-for-testing' : 'headless-shell';
 const ONEK = 'DENETIM ';
 
-const bosPort = () =>
-  new Promise((resolve, reject) => {
-    const sunucu = net.createServer();
-    sunucu.unref();
-    sunucu.on('error', reject);
-    sunucu.listen(0, '127.0.0.1', () => {
-      const adres = sunucu.address();
-      const port = typeof adres === 'object' && adres ? adres.port : 0;
-      sunucu.close(() => resolve(port));
+const bosPortlar = async (n) => {
+  const sunucular = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const sunucu = await new Promise((resolve, reject) => {
+        const s = net.createServer();
+        s.unref();
+        s.on('error', reject);
+        s.listen(0, '127.0.0.1', () => resolve(s));
+      });
+      sunucular.push(sunucu);
+    }
+    return sunucular.map((s) => {
+      const adres = s.address();
+      return typeof adres === 'object' && adres ? adres.port : 0;
     });
-  });
+  } finally {
+    await Promise.all(
+      sunucular.map((s) => new Promise((resolve) => s.close(() => resolve()))),
+    );
+  }
+};
 
 const tamSayi = (deger, ad) => {
   const n = Number.parseInt(deger, 10);
@@ -51,64 +62,85 @@ const main = async () => {
   const ekProps = propsArg ? JSON.parse(await fs.readFile(propsArg.slice('--props='.length), 'utf-8')) : {};
   const inputProps = {sesli: false, ...ekProps, denetle: true};
 
+  const [secimPort] = await bosPortlar(1);
   const bilesim = await selectComposition({
     serveUrl: paket,
     id,
     inputProps,
     browserExecutable: CHROME,
     chromeMode: CHROME_MODE,
-    port: await bosPort(),
+    port: secimPort,
     logLevel: 'error',
   });
 
-  let frameRange = null;
-  if (bas !== null || son !== null) {
-    const a = Math.max(0, Math.min(bilesim.durationInFrames - 1, bas ?? 0));
-    const b = Math.max(a, Math.min(bilesim.durationInFrames - 1, son ?? bilesim.durationInFrames - 1));
-    frameRange = [a, b];
+  const sonKare = Math.max(0, bilesim.durationInFrames - 1);
+  const ilk = bas !== null ? Math.max(0, Math.min(sonKare, bas)) : 0;
+  const bitis = son !== null ? Math.max(ilk, Math.min(sonKare, son)) : sonKare;
+  const say = Math.floor((bitis - ilk) / adim) + 1;
+  const tekTarayici = (process.env.VIDEO_TARAYICI ?? '').trim() === '1';
+  let araliklar;
+  if (say < 30 || tekTarayici) {
+    araliklar = [bas !== null || son !== null ? [ilk, bitis] : null];
+  } else {
+    const orta = ilk + Math.ceil(say / 2) * adim;
+    araliklar = [
+      [ilk, orta - 1],
+      [orta, bitis],
+    ];
   }
 
   const olcumHaritasi = new Map();
   const yakalananKareler = new Set();
+  const portlar = await bosPortlar(araliklar.length);
 
-  const sonuc = await renderFrames({
-    composition: bilesim,
-    serveUrl: paket,
-    inputProps,
-    outputDir: null,
-    imageFormat: 'jpeg',
-    jpegQuality: 85,
-    scale: 0.3,
-    everyNthFrame: adim,
-    frameRange,
-    muted: true,
-    concurrency: 6,
-    browserExecutable: CHROME,
-    chromeMode: CHROME_MODE,
-    port: await bosPort(),
-    logLevel: 'error',
-    onStart: () => {},
-    onFrameUpdate: () => {},
-    onBrowserLog: (log) => {
-      if (typeof log?.text !== 'string' || !log.text.startsWith(ONEK)) return;
-      try {
-        const veri = JSON.parse(log.text.slice(ONEK.length));
-        if (veri && typeof veri.kare === 'number') {
-          olcumHaritasi.set(veri.kare, veri);
-        }
-      } catch {
-        // Bozuk JSON satırı yok sayılır
-      }
-    },
-    onFrameBuffer: async (buffer, frame) => {
-      yakalananKareler.add(frame);
-      const dosya = path.join(cikti, `kare-${String(frame).padStart(5, '0')}.jpg`);
-      await fs.writeFile(dosya, buffer);
-    },
-  });
+  const sonuclar = await Promise.allSettled(
+    araliklar.map((frameRange, i) =>
+      renderFrames({
+        composition: bilesim,
+        serveUrl: paket,
+        inputProps,
+        outputDir: null,
+        imageFormat: 'jpeg',
+        jpegQuality: 85,
+        scale: 0.3,
+        everyNthFrame: adim,
+        frameRange,
+        muted: true,
+        concurrency: 2,
+        browserExecutable: CHROME,
+        chromeMode: CHROME_MODE,
+        port: portlar[i],
+        logLevel: 'error',
+        onStart: () => {},
+        onFrameUpdate: () => {},
+        onBrowserLog: (log) => {
+          if (typeof log?.text !== 'string' || !log.text.startsWith(ONEK)) return;
+          try {
+            const veri = JSON.parse(log.text.slice(ONEK.length));
+            if (veri && typeof veri.kare === 'number') {
+              olcumHaritasi.set(veri.kare, veri);
+            }
+          } catch {
+            // Bozuk JSON satırı yok sayılır
+          }
+        },
+        onFrameBuffer: async (buffer, frame) => {
+          yakalananKareler.add(frame);
+          const dosya = path.join(cikti, `kare-${String(frame).padStart(5, '0')}.jpg`);
+          await fs.writeFile(dosya, buffer);
+        },
+      }),
+    ),
+  );
 
-  if (typeof sonuc?.cleanup === 'function') {
-    await sonuc.cleanup();
+  const temizlikler = await Promise.allSettled(
+    sonuclar
+      .filter((s) => s.status === 'fulfilled' && typeof s.value?.cleanup === 'function')
+      .map((s) => s.value.cleanup()),
+  );
+  const hata = sonuclar.find((s) => s.status === 'rejected') ?? temizlikler.find((s) => s.status === 'rejected');
+  if (hata) {
+    throw hata.reason;
   }
 
   const olcumler = Array.from(olcumHaritasi.values())

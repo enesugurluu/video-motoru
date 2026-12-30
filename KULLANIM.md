@@ -152,6 +152,8 @@ Parça render önceki videoyu `cikti/.yedek/` içine alır (video başına son 3
 
 Görsel denetimi tek başına çalıştırmak için `npm run denetle -- <ad>`; rapor `cikti/denetim/<ad>/rapor.md` olur.
 
+Render varsayılan olarak 4 tarayıcıyla çalışır ve yaklaşık 4 GB boş bellek ister; bellek yetmezse `VIDEO_TARAYICI` ortam değişkenini 1 ile 4 arasında daha düşük bir değere çekebilirsin. Paket `.gecici/paket/` klasöründe önbelleğe alınır; şüphe durumunda bu klasör silinebilir.
+
 ## Storyboard
 
 ```powershell

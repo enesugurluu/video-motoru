@@ -472,19 +472,20 @@ def _master_isle(miks: np.ndarray, sr: int = ORNEK_HIZI) -> np.ndarray:
     y = gecis_uygula(y, giris_ms=3.0, cikis_ms=15.0, sr=sr)
 
     # 3) Yinelemeli -14 LUFS normalizasyonu + 4x True-Peak ileri bakışlı sınırlayıcı
+    mevcut_lufs = lufs_olc(y, sr)
+    son_tp = -120.0
     for _ in range(6):
-        mevcut_lufs = lufs_olc(y, sr)
         if not math.isfinite(mevcut_lufs):
             raise ValueError("Mastering sırasında sinyal sessizleşti.")
         y *= db_to_lin(HEDEF_LUFS - mevcut_lufs)
         y = _ileri_bakisli_sinirlayici(y, tavan_dbtp=-1.40, bakis_ms=5.0, sr=sr)
-        yeni_lufs = lufs_olc(y, sr)
-        yeni_tp = true_peak_db(y, sr)
-        if abs(yeni_lufs - HEDEF_LUFS) <= 0.15 and yeni_tp <= -1.28:
+        mevcut_lufs = lufs_olc(y, sr)
+        son_tp = true_peak_db(y, sr)
+        if abs(mevcut_lufs - HEDEF_LUFS) <= 0.15 and son_tp <= -1.28:
             break
 
     # Son güvenlik tavanı
-    if true_peak_db(y, sr) > -1.25:
+    if son_tp > -1.25:
         y = _ileri_bakisli_sinirlayici(y, tavan_dbtp=-1.38, bakis_ms=5.0, sr=sr)
 
     y = y - np.mean(y, axis=0, keepdims=True)

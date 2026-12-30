@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,7 +17,9 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gorsel_denetle
 import parca
+import storyboard
 from ses_ortak import PROJE_KOKU, wav_yaz
 
 
@@ -337,6 +342,219 @@ class TestYamala(unittest.TestCase):
         self.assertEqual(len(hedef_yedekleri), 3)
         self.assertTrue(baska.is_file())
         self.assertTrue(ozel.is_file())
+
+
+class TestBolumVePort(unittest.TestCase):
+    def test_bolumler_boyutlar_ve_kaydirma(self) -> None:
+        with mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}):
+            beklenen = {
+                1: [(0, 1)],
+                59: [(0, 59)],
+                60: [(0, 60)],
+                119: [(0, 119)],
+                120: [(0, 60), (60, 120)],
+                432: [(0, 108), (108, 216), (216, 324), (324, 432)],
+                1284: [(0, 321), (321, 642), (642, 963), (963, 1284)],
+            }
+            for kare, hedef in beklenen.items():
+                with self.subTest(kare=kare):
+                    self.assertEqual(parca._bolumler(0, kare), hedef)
+
+            # Sıfırdan başlamayan aralıklar
+            self.assertEqual(parca._bolumler(60, 179), [(60, 179)])
+            self.assertEqual(parca._bolumler(60, 180), [(60, 120), (120, 180)])
+            bol = parca._bolumler(100, 353)
+            self.assertEqual(len(bol), 4)
+            self.assertEqual(bol[0][0], 100)
+            self.assertEqual(bol[-1][1], 353)
+            boylar = [b - a for a, b in bol]
+            self.assertLessEqual(max(boylar) - min(boylar), 1)
+            for (a1, b1), (a2, b2) in zip(bol, bol[1:]):
+                self.assertLess(a1, b1)
+                self.assertEqual(b1, a2)
+
+            self.assertEqual(parca._bolumler(0, 432, tarayici=1), [(0, 432)])
+            self.assertEqual(parca._bolumler(0, 432, tarayici=2), [(0, 216), (216, 432)])
+
+    def test_bos_portlar_ayri_numaralar(self) -> None:
+        portlar = parca._bos_portlar(4)
+        self.assertEqual(len(portlar), 4)
+        self.assertEqual(len(set(portlar)), 4)
+        self.assertTrue(all(1 <= p <= 65535 for p in portlar))
+
+    def test_video_tarayici_degerleri(self) -> None:
+        temiz = {k: v for k, v in os.environ.items() if k != "VIDEO_TARAYICI"}
+        with mock.patch.dict(os.environ, temiz, clear=True):
+            self.assertEqual(parca._tarayici_sayisi(), 4)
+        for bos in ("", "   "):
+            with mock.patch.dict(os.environ, {"VIDEO_TARAYICI": bos}):
+                self.assertEqual(parca._tarayici_sayisi(), 4)
+        for metin, beklenen in (("1", 1), ("2", 2), ("3", 3), ("4", 4), (" 2 ", 2)):
+            with mock.patch.dict(os.environ, {"VIDEO_TARAYICI": metin}):
+                self.assertEqual(parca._tarayici_sayisi(), beklenen)
+        for kotu in ("0", "5", "-1", "abc", "2.0", "+2", "04"):
+            with self.subTest(deger=kotu):
+                with mock.patch.dict(os.environ, {"VIDEO_TARAYICI": kotu}):
+                    with self.assertRaises(parca.ParcaHata):
+                        parca._tarayici_sayisi()
+
+    def test_gecersiz_video_tarayici_main_klasor_acmaz(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            kok = Path(d)
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "9"}),
+                mock.patch.object(parca, "PROJE_KOKU", kok),
+                mock.patch.object(gorsel_denetle, "PROJE_KOKU", kok),
+                mock.patch.object(storyboard, "PROJE_KOKU", kok),
+            ):
+                for ad, fn, argv in (
+                    ("parca", parca.main, ["tam", "ornek"]),
+                    ("gorsel_denetle", gorsel_denetle.main, ["ornek"]),
+                    ("storyboard_cikar", storyboard.main, ["cikar", "ornek"]),
+                    ("storyboard_katalog", storyboard.main, ["katalog"]),
+                ):
+                    with self.subTest(arac=ad):
+                        err = io.StringIO()
+                        with mock.patch.object(sys, "stderr", err):
+                            kod = fn(argv)
+                        self.assertEqual(kod, 1)
+                        self.assertIn("HATA:", err.getvalue())
+                        self.assertFalse((kok / ".gecici").exists())
+
+
+class TestBolunmusRender(unittest.TestCase):
+    _tmp: tempfile.TemporaryDirectory[str]
+    _kok: Path
+    _iyi_60: Path
+    _farkli_60: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory(prefix="bolum_test_")
+        cls._kok = Path(cls._tmp.name)
+        png_iyi, _ = _png_ve_iz_yaz(cls._kok / "iyi", 0, 60, boyut=(270, 480), varyant=0)
+        cls._iyi_60 = cls._kok / "iyi_60.mp4"
+        _mp4_kodla(png_iyi, cls._iyi_60)
+        png_farkli, _ = _png_ve_iz_yaz(cls._kok / "farkli", 0, 60, boyut=(180, 320), varyant=0)
+        cls._farkli_60 = cls._kok / "farkli_60.mp4"
+        _mp4_kodla(png_farkli, cls._farkli_60)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tmp.cleanup()
+
+    def test_parca_render_cok_bolum_birlestirir(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            hedef = Path(d) / "sessiz.mp4"
+            kilit = threading.Lock()
+            portlar: list[str] = []
+            araliklar: list[str] = []
+
+            def _taklit(*args: object) -> None:
+                s_args = [str(a) for a in args]
+                self.assertIn(f"--concurrency={parca.SEKME}", s_args)
+                cikti = Path(s_args[3])
+                shutil.copy2(self._iyi_60, cikti)
+                with kilit:
+                    araliklar.append(next(a for a in s_args if a.startswith("--frames=")))
+                    portlar.append(next(a for a in s_args if a.startswith("--port=")))
+
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}),
+                mock.patch.object(parca, "_remotion", side_effect=_taklit),
+            ):
+                parca._parca_render(Path("paket"), "ornek", hedef, 0, 120)
+
+            self.assertEqual(sorted(araliklar), ["--frames=0-59", "--frames=60-119"])
+            self.assertEqual(len(set(portlar)), 2)
+            self.assertTrue(hedef.is_file())
+            self.assertTrue((hedef.parent / "sessiz_liste.txt").is_file())
+            _, v_pkt, _ = parca._probe(hedef)
+            self.assertEqual(len(v_pkt), 120)
+
+    def test_parca_render_akis_uyusmazligi_hata(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            hedef = Path(d) / "sessiz.mp4"
+
+            def _taklit(*args: object) -> None:
+                s_args = [str(a) for a in args]
+                kaynak = self._iyi_60 if "--frames=0-59" in s_args else self._farkli_60
+                shutil.copy2(kaynak, Path(s_args[3]))
+
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}),
+                mock.patch.object(parca, "_remotion", side_effect=_taklit),
+            ):
+                with self.assertRaisesRegex(parca.ParcaHata, "uyuşmuyor"):
+                    parca._parca_render(Path("paket"), "ornek", hedef, 0, 120)
+            self.assertFalse(hedef.exists())
+
+    def test_parca_render_bir_bolum_hatasi_digerini_bekler(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            hedef = Path(d) / "sessiz.mp4"
+            bitti = threading.Event()
+
+            def _taklit(*args: object) -> None:
+                s_args = [str(a) for a in args]
+                if "--frames=0-59" in s_args:
+                    raise parca.ParcaHata("bölüm 0 çöktü")
+                time.sleep(0.05)
+                shutil.copy2(self._iyi_60, Path(s_args[3]))
+                bitti.set()
+
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}),
+                mock.patch.object(parca, "_remotion", side_effect=_taklit),
+            ):
+                with self.assertRaisesRegex(parca.ParcaHata, "bölüm 0 çöktü"):
+                    parca._parca_render(Path("paket"), "ornek", hedef, 0, 120)
+            self.assertTrue(bitti.is_set())
+            self.assertFalse(hedef.exists())
+
+    def test_iz_render_alt_klasorlerden_sirali_toplar(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            iz_kl = Path(d) / "iz"
+
+            def _taklit(*args: object) -> None:
+                s_args = [str(a) for a in args]
+                self.assertIn(f"--concurrency={parca.SEKME}", s_args)
+                alt_kl = Path(s_args[3])
+                self.assertEqual(alt_kl.parent, iz_kl)
+                fr = next(a for a in s_args if a.startswith("--frames=")).split("=", 1)[1]
+                a, b = (int(x) for x in fr.split("-"))
+                for f in range(b, a - 1, -1):
+                    (alt_kl / f"element-{f:04d}.jpeg").write_bytes(b"jpg")
+
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}),
+                mock.patch.object(parca, "_remotion", side_effect=_taklit),
+            ):
+                yollar = parca._iz_render(Path("paket"), "ornek", iz_kl, 60, 180)
+
+            self.assertEqual(len(yollar), 120)
+            self.assertEqual([int(p.stem.split("-")[1]) for p in yollar], list(range(60, 180)))
+            self.assertEqual({p.parent.name for p in yollar}, {"b0", "b1"})
+
+    def test_iz_render_eksik_kare_reddeder(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            iz_kl = Path(d) / "iz"
+
+            def _taklit(*args: object) -> None:
+                s_args = [str(a) for a in args]
+                alt_kl = Path(s_args[3])
+                fr = next(a for a in s_args if a.startswith("--frames=")).split("=", 1)[1]
+                a, b = (int(x) for x in fr.split("-"))
+                for f in range(a, b + 1):
+                    if f == 95:
+                        continue
+                    (alt_kl / f"element-{f:04d}.jpeg").write_bytes(b"jpg")
+
+            with (
+                mock.patch.dict(os.environ, {"VIDEO_TARAYICI": "4"}),
+                mock.patch.object(parca, "_remotion", side_effect=_taklit),
+            ):
+                with self.assertRaisesRegex(parca.ParcaHata, "eksik/uyuşmuyor"):
+                    parca._iz_render(Path("paket"), "ornek", iz_kl, 0, 120)
 
 
 if __name__ == "__main__":

@@ -51,7 +51,6 @@ DONUK_SURE_SN = 2.5
 KALICILIK_SN = 0.5
 
 ARACLAR_KOKU = Path(__file__).resolve().parent
-CLI = PROJE_KOKU / "node_modules/@remotion/cli/remotion-cli.js"
 TOPLAYICI = ARACLAR_KOKU / "gorsel_denetle.mjs"
 
 Nokta = tuple[float, float]
@@ -1221,21 +1220,6 @@ def _stderr_ozet(veri: bytes) -> str:
     return "\n".join(satirlar[-10:])
 
 
-def _paketle_doku(gecici_kl: Path) -> Path:
-    """Sesler dışındaki public içeriğiyle (doku, arsiv) geçici public klasörüyle Remotion paketi üretir."""
-    pub_k = gecici_kl / "public"
-    pub_k.mkdir(parents=True, exist_ok=True)
-    for ad in ("doku", "arsiv"):
-        if (PROJE_KOKU / "public" / ad).is_dir():
-            shutil.copytree(PROJE_KOKU / "public" / ad, pub_k / ad)
-    paket = gecici_kl / "paket"
-    cmd = ["node", str(CLI), "bundle", f"--out-dir={paket}", f"--public-dir={pub_k}", "--log=error"]
-    r = subprocess.run(cmd, cwd=PROJE_KOKU, capture_output=True)
-    if r.returncode != 0:
-        raise DenetimHata(f"Paketleme hatası ({r.returncode}):\n{_stderr_ozet(r.stderr or r.stdout)}")
-    return paket
-
-
 def _kareleri_topla(paket: Path, vid: str, kare_kl: Path, adim: int, *ek: str, ilk: int | None = None) -> tuple[dict[str, Any], dict[int, np.ndarray]]:
     aralik = ["0", str(ilk - 1)] if ilk else []
     cmd = ["node", str(TOPLAYICI), str(paket), vid, str(kare_kl), str(adim), *aralik, *ek]
@@ -1329,6 +1313,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cikti", type=Path, default=None, help="Çıktı klasörü (varsayılan cikti/denetim)")
     args = ap.parse_args(argv)
 
+    try:
+        parca._tarayici_sayisi()
+    except parca.ParcaHata as e:
+        print(f"HATA: {e}", file=sys.stderr)
+        return 1
+
     adim = max(1, int(args.adim))
     cikti_kok = (args.cikti if args.cikti is not None else PROJE_KOKU / "cikti/denetim").resolve()
     videolar = _videolari_bul() if args.hedef == "hepsi" else [args.hedef]
@@ -1340,7 +1330,13 @@ def main(argv: list[str] | None = None) -> int:
     gecici_kl.mkdir(parents=True, exist_ok=True)
     toplam_hata = 0
     try:
-        paket = args.paket.resolve() if args.paket is not None else _paketle_doku(gecici_kl)
+        if args.paket is not None:
+            paket = args.paket.resolve()
+        else:
+            try:
+                paket = parca.paketi_al()
+            except parca.ParcaHata as e:
+                raise DenetimHata(str(e)) from e
         if not paket.is_dir():
             raise DenetimHata(f"Paket klasörü bulunamadı: {paket}")
         for vid in videolar:

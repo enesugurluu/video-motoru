@@ -19,7 +19,7 @@
     "ses-oneri": ".venv\\Scripts\\python -X utf8 araclar/ses_oneri.py",
     "efekt": ".venv-earshot\\Scripts\\python -X utf8 araclar/earshot_uret.py",
     "denetle": ".venv\\Scripts\\python -X utf8 araclar/gorsel_denetle.py",
-    "test": ".venv\\Scripts\\python -X utf8 -m unittest araclar/test_parca.py araclar/test_altyazi.py araclar/test_altyazi_sayfa.py araclar/test_storyboard.py araclar/test_gorsel_denetle.py araclar/test_arsiv.py araclar/test_earshot_uret.py araclar/test_ses_tasarim.py araclar/test_yazi_ses.py araclar/test_icerik.py araclar/test_ses_olc.py araclar/test_ses_oneri.py && node --test araclar/test_derinlik.mjs araclar/test_gecis.mjs araclar/test_yazi.mjs araclar/test_baski.mjs araclar/test_harita.mjs"
+    "test": ".venv\\Scripts\\python -X utf8 araclar/testleri_kos.py"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "6.0.1",
