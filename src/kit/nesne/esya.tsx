@@ -2560,6 +2560,97 @@ export const Grafik: React.FC<GrafikProps> = ({
 // ---------------------------------------------------------------------------
 // Katalog Kaydı (31 nesne)
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Arma
+// ---------------------------------------------------------------------------
+export type ArmaProps = NesneOrtak & {p?: number};
+
+const AHSAP = {govde: '#8A5A33', koyu: '#5E3A1F', acik: '#B98552'} as const;
+
+/** Oyma ahşap kartal arması; p=0 bütün, p=1 ikiye ayrılır ve içindeki mikrofon görünür. */
+export const Arma: React.FC<ArmaProps> = ({genislik = 420, vurgu = R.kirmizi, p = 0, style}) => {
+  const id = useId();
+  const k = sinir(p);
+  const kanat = '204,196 150,150 96,132 46,138 92,166 52,176 100,196 66,212 116,224 90,246 140,246 196,262';
+  const govde = (
+    <g>
+      <circle cx={220} cy={220} r={196} fill={AHSAP.govde} stroke={R.murekkep} strokeWidth={KONTUR} />
+      <circle cx={220} cy={220} r={166} fill="none" stroke={AHSAP.koyu} strokeWidth={14} />
+      <circle cx={220} cy={220} r={182} fill="none" stroke={AHSAP.acik} strokeWidth={6} strokeDasharray="4 18" />
+      <g fill={AHSAP.acik} stroke={R.murekkep} strokeWidth={8} strokeLinejoin="round">
+        <polygon points={kanat} />
+        <polygon points={kanat} transform="translate(440 0) scale(-1 1)" />
+        <polygon points="196,282 170,344 204,326 220,356 236,326 270,344 244,282" />
+        <polygon points="194,182 200,128 222,108 256,112 274,134 244,132 236,142 246,182" />
+      </g>
+      <circle cx={232} cy={126} r={6} fill={R.murekkep} />
+      <polygon points="256,112 290,126 264,138 252,134" fill="#E0B04A" stroke={R.murekkep} strokeWidth={6} />
+      <path d="M 180 184 H 260 V 244 Q 260 282 220 300 Q 180 282 180 244 Z" fill={R.kagit} stroke={R.murekkep} strokeWidth={8} />
+      <path d="M 196 214 V 278 M 220 214 V 292 M 244 214 V 278" stroke={vurgu} strokeWidth={12} />
+      <rect x={180} y={184} width={80} height={28} fill={R.komur} />
+      {[140, 180, 220, 260, 300].map((x, i) => (
+        <circle key={x} cx={x} cy={[88, 72, 66, 72, 88][i]} r={7} fill={R.kagit} />
+      ))}
+    </g>
+  );
+  return (
+    <Tuval g={genislik} vb={[440, 440]} style={style}>
+      <clipPath id={`${id}ust`}>
+        <rect x={0} y={0} width={440} height={224} />
+      </clipPath>
+      <clipPath id={`${id}alt`}>
+        <rect x={0} y={224} width={440} height={216} />
+      </clipPath>
+      <circle cx={236} cy={236} r={196} fill={R.murekkep} opacity={1 - k} />
+      {k > 0 && (
+        <g opacity={k}>
+          <rect x={120} y={190} width={200} height={70} rx={35} fill={R.komur} stroke={R.kagit} strokeWidth={8} />
+          <circle cx={164} cy={225} r={22} fill={vurgu} stroke={R.kagit} strokeWidth={6} />
+          <path d="M 190 225 H 392" stroke={R.kagit} strokeWidth={10} strokeLinecap="round" />
+        </g>
+      )}
+      <g transform={`translate(0 ${(-90 * k).toFixed(1)})`} clipPath={k > 0 ? `url(#${id}ust)` : undefined}>
+        {govde}
+      </g>
+      {k > 0 && (
+        <g transform={`translate(0 ${(90 * k).toFixed(1)})`} clipPath={`url(#${id}alt)`}>
+          {govde}
+        </g>
+      )}
+    </Tuval>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Parmaklik
+// ---------------------------------------------------------------------------
+export type ParmaklikProps = NesneOrtak & {p?: number};
+
+/** Hapishane parmaklığı; arkasındaki nesne görünür. p: yukarıdan inme (0..1). */
+export const Parmaklik: React.FC<ParmaklikProps> = ({genislik = 420, vurgu = R.kirmizi, p = 1, style}) => {
+  const k = sinir(p);
+  return (
+    <Tuval g={genislik} vb={[640, 660]} style={style}>
+      <g transform={`translate(0 ${(-660 * (1 - k)).toFixed(1)})`} opacity={Math.min(1, k * 5)}>
+        {[40, 152, 264, 376, 488, 600].map((x) => (
+          <g key={x}>
+            <rect x={x - 17} y={14} width={34} height={632} rx={17} fill={TON.kagitKoyu} stroke={R.murekkep} strokeWidth={KONTUR} />
+            <rect x={x - 9} y={30} width={8} height={600} rx={4} fill={R.kagit} />
+          </g>
+        ))}
+        {[70, 560].map((y) => (
+          <g key={y}>
+            <rect x={8} y={y} width={624} height={40} rx={8} fill={R.komur} stroke={R.kagit} strokeWidth={6} />
+            {[40, 152, 264, 376, 488, 600].map((x) => (
+              <circle key={x} cx={x} cy={y + 20} r={8} fill={vurgu} />
+            ))}
+          </g>
+        ))}
+      </g>
+    </Tuval>
+  );
+};
+
 export const ESYA: Record<string, NesneKaydi> = {
   Banknot: {
     Bilesen: Banknot,
@@ -2695,6 +2786,20 @@ export const ESYA: Record<string, NesneKaydi> = {
     aciklama: 'Kum saati; p ile kum üstten alta akar.',
     ozellikler: {},
     ornekler: [{p: 0.45}, {p: 1}],
+  },
+  Arma: {
+    Bilesen: Arma,
+    oran: 440 / 440,
+    aciklama: 'Oyma ahşap kartal arması; p ile ikiye ayrılıp gizli mikrofonu gösterir.',
+    ozellikler: {},
+    ornekler: [{p: 0}, {p: 1}],
+  },
+  Parmaklik: {
+    Bilesen: Parmaklik,
+    oran: 640 / 660,
+    aciklama: 'Hapishane parmaklığı; tutsak kişi ya da nesnenin üstüne konur, p ile yukarıdan iner.',
+    ozellikler: {},
+    ornekler: [{p: 1}, {p: 0.6}],
   },
   Buyutec: {
     Bilesen: Buyutec,

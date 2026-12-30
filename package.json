@@ -17,7 +17,10 @@
     "ses": ".venv\\Scripts\\python -X utf8 araclar/ses_tasarim.py",
     "olc": ".venv\\Scripts\\python -X utf8 araclar/ses_olc.py",
     "ses-oneri": ".venv\\Scripts\\python -X utf8 araclar/ses_oneri.py",
+    "dinle": ".venv\\Scripts\\python -X utf8 araclar/ses_dinle.py",
+    "ritim": ".venv\\Scripts\\python -X utf8 araclar/ritim.py",
     "efekt": ".venv-earshot\\Scripts\\python -X utf8 araclar/earshot_uret.py",
+    "ffmpeg": "node araclar/ffmpeg.mjs",
     "denetle": ".venv\\Scripts\\python -X utf8 araclar/gorsel_denetle.py",
     "test": ".venv\\Scripts\\python -X utf8 araclar/testleri_kos.py"
   },
@@ -33,6 +36,7 @@
     "@remotion/effects": "4.0.552",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "ffmpeg-skill": "5.6.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.552",

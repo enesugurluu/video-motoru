@@ -64,11 +64,12 @@ Komutlar depo klasöründe, PowerShell'de çalıştırılır. `<ad>` videonun kl
 
 `ses.json` örneği: [src/videolar/ornek/ses.json](src/videolar/ornek/ses.json). `tarz`: `tekno`, `funk`, `noir` ya da `gerilim`. `yogunluk` 1-3 arasıdır.
 
-`olaylar` iki biçimde yazılır:
+`olaylar` üç biçimde yazılır:
 
 ```json
 {"t": 2.4, "efekt": "kesik", "db": -4}
 {"t": 2.55, "yazi": "fosfor"}
+{"t": 2.38, "an": "carpma"}
 ```
 
 - `efekt`: `vurus`, `kesik`, `damga`, `para`, `fren`, `uyari`, `dusus`, `whoosh`, `whoosh_uzun`, `riser`.
@@ -82,7 +83,84 @@ Komutlar depo klasöründe, PowerShell'de çalıştırılır. `<ad>` videonun kl
 | Seslendirmeyle miksle | `npm run ses -- <ad> --ses seslendirme/<ad>.wav` |
 | Yeni miksi bitmiş videoya koy | `npm run parca -- ses <ad>` |
 
-Kendi müziğini kullanmak için `public/ses/muzik/<ad>.wav` koy.
+Kendi müziğini kullanmak için `public/ses/muzik/<ad>.wav` koy, sonra `npm run dinle -- <ad>` ile vuruşlarını ölç.
+
+## Anlar
+
+`ses.json` içindeki tek `an` satırı hem ekran hareketini hem katmanlı sesi hem de müziğin o andaki tepkisini üretir; `Video.tsx` içinde ayrıca kod yazılmaz.
+
+```json
+{"t": 2.38, "an": "carpma"}
+{"t": 13.62, "an": "savurma", "yon": 1}
+{"t": 37.8, "an": "ifsa", "guc": 1.2, "renk": "sari"}
+```
+
+| `an` | Ne zaman kullanılır | Görüntü | Ses ve müzik |
+|---|---|---|---|
+| `carpma` | Kanca, sonuç, büyük sözcük | Yakınlaşma, sarsıntı, parlama, hız çizgileri, kâğıt parçaları | Üç katmanlı vuruş; müzik anda 6 dB kısılır, 0,5 sn'de döner |
+| `savurma` | Sahne değişimi | Yatay savrulma, yatay bulanıklık, yatay çizgiler | Soldan sağa / sağdan sola savurma sesi; müzik değişmez |
+| `ifsa` | Videonun en büyük anı (en çok bir kez) | Hazırlıkta yavaş yakınlaşma ve kararma; anda güçlü `carpma` | Gerilim ve katmanlı vuruş; hazırlıkta müziğin bası incelir, anda geri gelir |
+| `deklansor` | Belge, fotoğraf, kanıt | Beyaz parlama, vizör köşeleri, küçük yakınlaşma | Deklanşör sesi; müzik değişmez |
+| `yarik` | Ters köşe, çelişki | Ekran −12° çizgiden ikiye ayrılır, arada `renk` görünür, kapanır | Yırtılma ve darbe; müzik değişmez |
+| `nabiz` | Gerilim, bekleyiş | 0 ve 0,28 sn'de iki kısa yakınlaşma ve kenar kararması | Kalp atışı ve iki tok vuruş; müzik değişmez |
+
+- İsteğe bağlı alanlar: `guc` (`0.3`–`1.5`, varsayılan `1`), `yon` (`1` sola akış, `-1` sağa; yalnız `savurma`), `renk` (`R` tablosundan ad: `kirmizi`, `sari`, `mavi`, `nane`, `kagit`, `murekkep`, `komur`, `gri`; varsayılan `kirmizi`, yalnız görüntüde).
+- `an` satırında `efekt`, `yazi`, `hiza`, `db` veya `sure` birlikte yazılamaz. Yalnız `earshot` efekt kaynağında çalışır.
+- İki an arasında video zamanında en az 0,6 saniye olmalıdır. `ifsa` video zamanında en az 1,5 saniyede başlamalıdır.
+- Bir videoda 4 ile 8 an önerilir; `ifsa` en çok bir kez kullanılmalı.
+- `savurma` koyduğun sahne sınırında `KesikGecis` kullanma; levha savurmayı örter. Kâğıt zeminli sahnede `deklansor` parlaması `renk` rengindedir; koyu bir flaş için `"renk": "murekkep"` yaz.
+- `yarik` içeriği iki kez çizer; yalnız çizim ve resim içeren sahnede kullan.
+- Sahne sınırına an koyacaksan (özellikle uzatılan bölümde) `t` değerini tam kareye (1/30 sn katına) yaz.
+- Kanca açılışları için `ses.kanca.json` içinde de `an` yazılabilir (zamanlar video zamanıdır).
+- Anlar görüntüyü de değiştirir; `an` ekleyip değiştirdikten sonra yalnız `npm run parca -- ses <ad>` yetmez. Sırayla `esitle.py` (seslendirmeliyse), `npm run ses -- <ad>` ve `npm run parca -- degisen <ad>` çalıştır (`parca sahne`, bir önceki sahneye taşan `savurma` ve `ifsa` hazırlığını yenilemez; ilk render `npm run parca -- tam <ad>`).
+
+## Hareket bileşenleri
+
+Sahne içinde doğrudan kullanılabilen dört bileşen (`src/kit/etki.tsx` ve `src/kit/tek-kelime.tsx`):
+
+```tsx
+<HizCizgileri p={ilerle(t, 0.2, 0.3)} renk={R.kirmizi} />
+<Sacilim p={ilerle(t, 0.2, 0.45)} renkler={[R.kirmizi, R.kagit, R.murekkep]} />
+<Titrek guc={1}><Arma genislik={720} /></Titrek>
+<TekKelime kelimeler={[['PİL', 0.1], ['*YOK*', 0.7]]} son={1.6} />
+```
+
+- `HizCizgileri` (`src/kit/etki.tsx`): `{p, renk, tohum?, merkez?, sayi?}`. `p` 0..1 ilerleme; merkezden dışa hız ışınları.
+- `Sacilim` (`src/kit/etki.tsx`): `{p, renkler, tohum?, merkez?, sayi?, yol?}`. Merkezden saçılan, dönen ve düşen kâğıt parçaları.
+- `Titrek` (`src/kit/etki.tsx`): `{guc?, tohum?, style?, children}`. Saniyede 12 kez küçük oynatma (stop-motion hissi); duran nesneyi canlı tutar.
+- `TekKelime` (`src/kit/tek-kelime.tsx`): `{kelimeler: [string, number][], son, renk?, vurgu?, sigdir?, style?}`. Aynı anda tek sözcük gösterir, giriş hareketini `carp`, `maske`, `genisle` sırasıyla değiştirir; `*sözcük*` vurgu rengindedir. Sayılar sahne içi saniyedir, `son` son sözcüğün kaybolduğu saniyedir.
+
+## Ritim raporu
+
+```powershell
+npm run ritim -- <ad>
+```
+
+Sahne başları ile `ses.json` olaylarını video zamanında birleştirip ilk anı, en uzun olaysız aralığı (kapanış sahnesi hariç; tek sahneli videoda son sahne çıkarılmaz), an sayısını ve `ifsa` sayısını yazar.
+
+- İlk an 1 saniyeden sonraysa ya da yoksa, en uzun olaysız aralık 2 saniyeyi aşıyorsa, an sayısı `floor(S / 15)` altındaysa ya da `ifsa` sayısı 1'den fazlaysa öneri gösterir.
+- Yalnız öneri verir; çıkış kodu 0'dır.
+
+## Müziği ve konuşmayı dinleme
+
+```powershell
+npm run dinle -- <ad>
+npm run ses-oneri -- <ad> --vurus
+```
+
+`dinle`, sesi [librosa](https://github.com/librosa/librosa) ile çözümler ve hiçbir kaynağı değiştirmez. Ayrıntı: `cikti/denetim/<ad>/dinle.json` (bütün zamanlar video zamanıdır).
+
+| Satır | Anlamı |
+|---|---|
+| Müzik | Hazır müziğin (`public/ses/muzik/<ad>.wav`) ölçülen BPM değeri ve ilk vuruşu. `ses.json` içindeki `bpm` ile uyuşmazsa uyarır. Müziği motor üretiyorsa vuruşlar `bpm` değerinden hesaplanır. |
+| Müzik değişimi | Müziğin en az 4 dB güçlendiği ya da zayıfladığı yerler; sahne değişimi ve büyük an için uygun noktalar |
+| Vuruşa denk gelen an | Vuruşa en çok 50 ms uzaktaki `an` sayısı |
+| Öne çıkan sözcükler | Konuşmada yüksek, tiz ya da uzun söylenen sözcükler. Yakınında (0,4 sn) ses olayı olmayanlar ayrıca yazılır. |
+
+- `ses-oneri -- <ad> --vurus`, vuruşu 34-100 ms kaçıran `an` satırlarını vuruşa oturtmayı da önerir; `--yaz` eklersen yedek alıp yazar. Yalnız `an` taşınır, çünkü görüntü ve ses birlikte kayar. Sahne sınırındaki ve sözcük başındaki anlara dokunulmaz.
+- Vuruş ölçümü sabit tempolu müzik içindir. Tempo değişiyorsa ya da vuruş belirsizse bunu yazar ve öneri vermez.
+- Vuruşu davul arasında kalan (senkoplu) müzikte ölçüm yarım vuruş kayabilir; `--yaz` öncesinde dinle.
+- İlk çalıştırma librosa derlendiği için yarım dakika sürebilir; sonrakiler birkaç saniyedir.
 
 ## Ses ölçümü ve eşitleme
 
@@ -101,6 +179,25 @@ Kendi müziğini kullanmak için `public/ses/muzik/<ad>.wav` koy.
 - "Karar verilemedi": görüntüde karşılaştırmaya yetecek belirgin hareket yok. Uyum iyi ya da kötü demek değildir.
 - `npm run ses-oneri -- <ad>` efektleri yazı hareketlerine ve sahne başlarına eşitleyecek zamanları gösterir. Sonuna `--yaz` eklersen yedek alıp yalnız o sayıları `ses.json` içinde değiştirir ve sıradaki komutları yazar.
 - Ölçüm sesin güzel olduğunu göstermez; son karar kulağının.
+
+## Bitmiş videoyu düzenleme
+
+`npm run ffmpeg -- <komut>`, [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) aracını motorun kurallarıyla çalıştırır. Render'ın yerine geçmez: sahne, miks ve altyazı değişikliği yine `parca` ile yapılır.
+
+| İş | Komut |
+|---|---|
+| Yayına hazır mı | `npm run ffmpeg -- check cikti/<ad>.mp4 --platform reels` |
+| Karelerine bak | `npm run ffmpeg -- look cikti/<ad>.mp4 -o cikti/duzenle/<ad>-kareler.png` |
+| GIF | `npm run ffmpeg -- edit cikti/<ad>.mp4 -o cikti/duzenle/<ad>.gif --first 3 --width 360` |
+| Kapak karesi | `npm run ffmpeg -- edit cikti/<ad>.mp4 -o cikti/duzenle/<ad>.jpg --at 4` |
+| Küçük kopya | `npm run ffmpeg -- edit cikti/<ad>.mp4 -o cikti/duzenle/<ad>-kucuk.mp4 --max-mb 10` |
+| Çekimi kes ve dikey yap | `npm run ffmpeg -- edit cekim.mp4 -o cikti/duzenle/cekim.mp4 --from 0:10 --to 0:20 --frame 9:16` |
+| Kurulumu denetle | `npm run ffmpeg -- doctor` |
+
+- Düzenleme için tam FFmpeg gerekir: `winget install --id Gyan.FFmpeg.Essentials -e`. Başka yerdeyse `FFMPEG_KLASORU` ortam değişkenine `ffmpeg.exe` klasörünü yaz. `check` onsuz da çalışır. Render, Remotion ile gelen FFmpeg'i kullanmayı sürdürür.
+- `cikti/<ad>.mp4` ile `public/`, `src/`, `seslendirme/`, `altyazi/` ve `arsiv/` içine yazmaz. Parça render bitmiş videoyu kare kare tanır; üstüne başka araçla yazılırsa baştan çizmek gerekir.
+- Var olan dosyanın üstüne `--overwrite` demeden yazmaz.
+- Konuşmayı yazıya çevirme (`--captions auto`) ayrı bir model ister, yaklaşık 250 MB: `npm run ffmpeg -- setup speech`.
 
 ## Seslendirme
 

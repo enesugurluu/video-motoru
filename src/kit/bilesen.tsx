@@ -1,5 +1,6 @@
 import React, {createContext, useContext, useEffect, useState} from 'react';
 import {AbsoluteFill, Img, Sequence, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AnSarmal} from './an';
 import {BOY, E, EN, FONT, KESIK_ACI, R, buyuk, ilerle, karis, olc, rast, useSn} from './temel';
 
 /** Fontlar gelmeden hiçbir şey çizilmez; ölçümler bu yüzden güvenilirdir. */
@@ -26,9 +27,14 @@ export type Kanca = {
   sure?: number;
 };
 export const KancaBaglami = createContext<Kanca | null>(null);
-const IlkSahne: React.FC<{kanca: Kanca; zemin?: string; children: React.ReactNode}> = ({kanca, zemin, children}) => {
+const IlkSahne: React.FC<{kanca: Kanca; bas: number; son: number; zemin?: string; children: React.ReactNode}> = ({kanca, bas, son, zemin, children}) => {
   const acik = useSn() < (kanca.sure ?? Infinity) - 1e-6;
-  return <AbsoluteFill style={{backgroundColor: acik ? kanca.zemin ?? zemin : zemin, overflow: 'hidden'}}>{acik ? <kanca.Icerik /> : children}</AbsoluteFill>;
+  const renk = acik ? kanca.zemin ?? zemin : zemin;
+  return (
+    <AbsoluteFill style={{backgroundColor: renk, overflow: 'hidden'}}>
+      <AnSarmal bas={bas} son={son} zemin={renk}>{acik ? <kanca.Icerik /> : children}</AnSarmal>
+    </AbsoluteFill>
+  );
 };
 
 /** Saniye cinsinden sahne. İçeride useSn() sahnenin başından sayar. */
@@ -41,7 +47,13 @@ export const Sahne: React.FC<{bas: number; son: number; zemin?: string; children
   if (useCurrentFrame() >= b) return null;
   return (
     <Sequence from={a} durationInFrames={b - a + 1} layout="none">
-      {kanca && a === 0 ? <IlkSahne kanca={kanca} zemin={zemin}>{children}</IlkSahne> : <AbsoluteFill style={{backgroundColor: zemin, overflow: 'hidden'}}>{children}</AbsoluteFill>}
+      {kanca && a === 0 ? (
+        <IlkSahne kanca={kanca} bas={bas} son={son} zemin={zemin}>{children}</IlkSahne>
+      ) : (
+        <AbsoluteFill style={{backgroundColor: zemin, overflow: 'hidden'}}>
+          <AnSarmal bas={bas} son={son} zemin={zemin}>{children}</AnSarmal>
+        </AbsoluteFill>
+      )}
     </Sequence>
   );
 };

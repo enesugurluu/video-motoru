@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import altyazi
+import an_ses
 import yazi_ses
 from ses_ortak import PROJE_KOKU, utf8_konsol, wav_oku, wav_yaz
 
@@ -50,6 +51,10 @@ def main() -> int:
     if abs(vs[-1] - es["sureSn"]) > 1e-6 or abs(os_[-1] - ham["sureSn"]) > 1e-6:
         raise SystemExit(f"HATA: son çapa ({ham['sureSn']}, {es['sureSn']}) olmalı")
     m = lambda t: round(float(np.interp(t, os_, vs)), 3)
+    try:
+        an_ses.dogrula(ham["olaylar"], ham["sureSn"], m)
+    except ValueError as e:
+        raise SystemExit(f"HATA: {e}") from e
 
     # 1) Konuşma: kelime aralarına durak ekle
     wav = PROJE_KOKU / f"seslendirme/{vid}.wav"

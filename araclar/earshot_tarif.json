@@ -74,6 +74,84 @@
    "hedefTepeSn": 1.5,
    "tepeOncesiSn": 1.5,
    "tepeSonrasiSn": 0.3
+  },
+  "catirti": {
+   "ses": "door/slam",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -14.0,
+   "hedefTepeSn": 0.03,
+   "tepeOncesiSn": 0.03,
+   "tepeSonrasiSn": 0.5
+  },
+  "darbe": {
+   "ses": "impact/punch",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -14.0,
+   "hedefTepeSn": 0.03,
+   "tepeOncesiSn": 0.03,
+   "tepeSonrasiSn": 1.6
+  },
+  "alt_dusus": {
+   "ses": "sub_drop/punch",
+   "tohumlar": [0, 1],
+   "hedefLufs": -15.0,
+   "hedefTepeSn": 0.03,
+   "tepeOncesiSn": 0.03,
+   "tepeSonrasiSn": 0.7
+  },
+  "braam": {
+   "ses": "braam/hit",
+   "tohumlar": [0, 2],
+   "hedefLufs": -13.0,
+   "hedefTepeSn": null,
+   "enCokSn": 1.7
+  },
+  "savur": {
+   "ses": "whoosh_fast/reverse",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -16.0,
+   "hedefTepeSn": 0.3,
+   "tepeOncesiSn": 0.3,
+   "tepeSonrasiSn": 0.35
+  },
+  "gerilim": {
+   "ses": "riser/rush",
+   "tohumlar": [0, 1],
+   "hedefLufs": -17.0,
+   "hedefTepeSn": 1.25,
+   "tepeOncesiSn": 1.25,
+   "tepeSonrasiSn": 0.05
+  },
+  "deklansor": {
+   "ses": "camera/shutter",
+   "tohumlar": [0, 1],
+   "hedefLufs": -18.0,
+   "hedefTepeSn": 0.03,
+   "tepeOncesiSn": 0.03,
+   "tepeSonrasiSn": 0.35
+  },
+  "yirt": {
+   "ses": "paper/tear",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -16.0,
+   "hedefTepeSn": 0.05,
+   "tepeOncesiSn": 0.35,
+   "tepeSonrasiSn": 0.5
+  },
+  "kalp": {
+   "ses": "heartbeat/pulse",
+   "tohumlar": [0, 1],
+   "hedefLufs": -16.0,
+   "hedefTepeSn": null,
+   "enCokSn": 0.9
+  },
+  "tok": {
+   "ses": "hit/punch",
+   "tohumlar": [0, 1, 2],
+   "hedefLufs": -16.0,
+   "hedefTepeSn": 0.03,
+   "tepeOncesiSn": 0.03,
+   "tepeSonrasiSn": 0.3
   }
  }
 }

@@ -34,8 +34,8 @@ def ac(olaylar: list[dict[str, Any]]) -> list[dict[str, Any]]:
         tur = o["yazi"]
         if tur not in SESLER:
             raise ValueError(f"Olay #{i} bilinmeyen yazı hareketi: {tur!r}. Geçerli olanlar: {', '.join(SESLER)}")
-        if "efekt" in o or "hiza" in o:
-            raise ValueError(f"Olay #{i}: 'yazi' ile 'efekt' ya da 'hiza' birlikte yazılamaz.")
+        if "efekt" in o or "hiza" in o or "an" in o:
+            raise ValueError(f"Olay #{i}: 'yazi' ile 'efekt', 'hiza' ya da 'an' birlikte yazılamaz.")
         t, sure, db = float(o["t"]), float(o.get("sure", SURE[tur])), float(o.get("db", 0.0))
         if sure <= 0:
             raise ValueError(f"Olay #{i}: 'sure' pozitif olmalı: {sure}")

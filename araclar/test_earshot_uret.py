@@ -118,13 +118,16 @@ class TestTarifVeDenetle(unittest.TestCase):
         self.assertEqual(tarif["surum"], "1.0.0")
         self.assertEqual(tarif["commit"], "613c86743cc912c1dbbbf7a8c54ac472184b5b05")
         efektler = tarif["efektler"]
-        self.assertEqual(len(efektler), 10)
+        self.assertEqual(len(efektler), 20)
         self.assertEqual(
             set(efektler.keys()),
-            {"kesik", "vurus", "damga", "whoosh", "whoosh_uzun", "para", "riser", "dusus", "uyari", "fren"},
+            {
+                "kesik", "vurus", "damga", "whoosh", "whoosh_uzun", "para", "riser", "dusus", "uyari", "fren",
+                "catirti", "darbe", "alt_dusus", "braam", "savur", "gerilim", "deklansor", "yirt", "kalp", "tok",
+            },
         )
         toplam_varyant = sum(len(e["tohumlar"]) for e in efektler.values())
-        self.assertEqual(toplam_varyant, 32)
+        self.assertEqual(toplam_varyant, 57)
         for ad, ef in efektler.items():
             with self.subTest(ad):
                 if ef["hedefTepeSn"] is None:

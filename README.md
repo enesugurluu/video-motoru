@@ -10,6 +10,7 @@ Dikey kısa videoları (Reels, Shorts, TikTok; 1080×1920, 30 fps) koddan ürete
 - **Yazı hareketleri:** daktilo, fosforlu kalem, sansür bandı, sözcük değiştirme, fidye mektubu, yankı.
 - **Kamera ve geçiş:** derinlikli kamera; büyüteç, kapı ya da anahtar deliğinden geçiş.
 - **Ses:** kodla üretilen müzik, hazır efektler, seslendirme altında kendiliğinden kısılan miks (−14 LUFS). Yazı hareketinin sesi doğru ana kendisi oturur.
+- **Müziği dinleme:** kendi müziğinin vuruşlarını ve konuşmada öne çıkan sözcükleri [librosa](https://librosa.org) ile bulur, anları vuruşa oturtmayı önerir.
 - **Altyazı:** söylenen sözcüğü vurgular; metni tarayıcıda düzenlenir.
 - **Parça render:** hatalı sahneyi yeniden çizer ve bitmiş videoya yerleştirir; gerisi yeniden çizilmez.
 - **Denetim:** taşan, okunmayan ya da kapanan yazıyı render öncesinde bulur.
@@ -17,6 +18,7 @@ Dikey kısa videoları (Reels, Shorts, TikTok; 1080×1920, 30 fps) koddan ürete
 - **Arşiv görseli:** Wikimedia Commons'tan lisansını denetleyerek görsel alır, künyesini yazar.
 - **Kâğıt ve baskı:** fotoğrafa gazete noktası, gravür çizgisi ya da iki renkli afiş görünümü verir; kâğıdı yırtar.
 - **Hareketli harita:** gerçek ülke sınırlarında gezer, ülke boyar, rota çizer. İnternet gerekmez.
+- **Bitmiş videoyu düzenleme:** GIF, kapak karesi, küçük kopya, kesme ve dikey kırpma; [ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) ile. Motorun ürettiği dosyaların üstüne yazmaz.
 - **Kanca denemesi:** aynı videonun farklı açılışlarını, videoyu baştan çizmeden üretir.
 
 ## Gerekenler
@@ -26,7 +28,7 @@ Dikey kısa videoları (Reels, Shorts, TikTok; 1080×1920, 30 fps) koddan ürete
 - [Python](https://www.python.org/downloads/) 3.12 ya da üstü
 - Google Chrome. Yoksa Remotion ilk render'da kendi tarayıcısını indirir. Chrome başka yerdeyse `CHROME_YOLU` ortam değişkenine `chrome.exe` yolunu yaz.
 
-FFmpeg kurman gerekmez, Remotion ile gelir.
+Video üretmek için FFmpeg kurman gerekmez, Remotion ile gelir. Yalnız bitmiş videoyu düzenleyen `npm run ffmpeg` tam FFmpeg ister: `winget install --id Gyan.FFmpeg.Essentials -e`
 
 ## Kurulum
 

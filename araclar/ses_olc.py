@@ -895,26 +895,21 @@ def video_olc(vid: str, mp4_yolu: Path | None = None, miks_yolu: Path | None = N
     except Exception as e:
         bulgular.append(_bulgu("hata", f"Ses planı okunamadı: {e}"))
 
+    oncu_olaylar = [o for o in plan["olaylar"] if not o.get("katman")] if plan is not None else []
     if plan is not None and miks_ses is not None:
         try:
             toplam_ornek = int(round(float(plan["veri"]["sureSn"]) * SR))
-            stem = ses_tasarim._olaylari_yerlestir(
-                toplam_ornek,
-                plan["olaylar"],
-                plan["tohum_efekt"],
-                sr=SR,
-                efekt_kaynak=plan["kaynak"],
-                video_id=vid,
-                katalog=plan["katalog"],
-            )
-            plan_sonuc = plan_uyumu(stem, miks_ses, plan["olaylar"], vid=vid, seslendirmeli=seslendirmeli)
+            efekt_st, an_st = ses_tasarim.efekt_kanallari(plan, toplam_ornek, sr=SR)
+            stem = efekt_st if an_st is None else efekt_st + an_st
+            plan_sonuc = plan_uyumu(stem, miks_ses, oncu_olaylar, vid=vid, seslendirmeli=seslendirmeli)
             bulgular.extend(plan_sonuc["bulgular"])
         except Exception as e:
             bulgular.append(_bulgu("hata", f"Efekt kanalı oluşturulamadı: {e}"))
 
     if plan is not None and kareler is not None:
         ev = gorsel_olaylar(kareler)
-        gorsel_sonuc = gorsel_uyum(ev, plan["olaylar"])
+        gorsel_olaylar_list = [{**o, "t": o["anT"]} if "anT" in o else o for o in oncu_olaylar]
+        gorsel_sonuc = gorsel_uyum(ev, gorsel_olaylar_list)
         bulgular.extend(gorsel_sonuc["bulgular"])
 
     # 4. Yazı hareketi ile ses (ham ses.json, sahne zamanı)

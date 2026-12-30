@@ -62,7 +62,7 @@ SOFTWARE.
 
 ## Paketler
 
-Remotion, React, yazı tipleri ve Python paketleri depoda bulunmaz; kurulumda kendi lisanslarıyla iner. Remotion'ın lisansı şirketler için ücretli olabilir: [remotion.dev/license](https://www.remotion.dev/license).
+Remotion, React, ffmpeg-skill (MIT), yazı tipleri ve Python paketleri depoda bulunmaz; kurulumda kendi lisanslarıyla iner. Remotion'ın lisansı şirketler için ücretli olabilir: [remotion.dev/license](https://www.remotion.dev/license).
 
 ## Natural Earth
 

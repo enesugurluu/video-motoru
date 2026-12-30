@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -285,6 +286,57 @@ export const Video = () => (
         uyum = ses_olc.yazi_uyumu(ornek_yazi, ornek_ses["olaylar"])
         self.assertEqual(len(uyum["eslesmeler"]), 6)
         self.assertEqual(uyum["bulgular"], [])
+
+    def test_h_an_katmanlari_ve_anT(self) -> None:
+        kareler, zamanlar = _duzensiz_hareket_kareleri(30.0)
+        n = int(round(30.0 * SR))
+        rng = np.random.default_rng(21)
+
+        olaylar = []
+        an_stem = np.zeros((n, 2), dtype=np.float64)
+        for z in zamanlar:
+            # Öncü katman hiza nedeniyle 0.30 sn önce başlar; anT ise görsel an (z) olarak kalır
+            t_bas = round(z - 0.30, 3)
+            olaylar.append({"t": t_bas, "efekt": "savur", "an": "savurma", "anT": z})
+            olaylar.append({"t": round(z - 0.03, 3), "efekt": "darbe", "an": "carpma", "anT": z, "katman": True})
+            olaylar.append({"t": round(z - 0.03, 3), "efekt": "alt_dusus", "an": "carpma", "anT": z, "katman": True})
+            ef = _yapay_efekt(rng)
+            bas = int(round(t_bas * SR))
+            an_stem[bas : bas + len(ef)] += ef
+
+        miks = _yapay_miks(30.0, tohum=33) * 0.25 + an_stem
+        plan = {
+            "video_id": "an-test",
+            "veri": {"sureSn": 30.0},
+            "olaylar": olaylar,
+            "anlar": [{"t": z, "an": "savurma"} for z in zamanlar],
+            "kaynak": "earshot",
+            "katalog": None,
+            "tohum_muzik": np.random.SeedSequence(1),
+            "tohum_efekt": np.random.SeedSequence(2),
+        }
+        efekt_bos = np.zeros((n, 2), dtype=np.float64)
+
+        with tempfile.TemporaryDirectory() as d:
+            kok = Path(d)
+            with (
+                mock.patch.object(ses_olc, "PROJE_KOKU", kok),
+                mock.patch.object(ses_olc, "wav_oku", return_value=(miks, SR)),
+                mock.patch.object(ses_olc, "mp4_ses_coz", return_value=miks),
+                mock.patch.object(ses_olc, "kareleri_oku", return_value=kareler),
+                mock.patch.object(ses_olc.ses_tasarim, "plan_oku", return_value=plan),
+                mock.patch.object(ses_olc.ses_tasarim, "efekt_kanallari", return_value=(efekt_bos, an_stem)) as fk,
+            ):
+                rapor, _ = ses_olc.video_olc("an-test")
+
+        fk.assert_called_once()
+        # katman: True olayları ne plan_uyumu'na ne gorsel_uyum'a girer (36 yerine 12)
+        self.assertEqual(len(rapor["plan_uyumu"]["olaylar"]), 12)
+        self.assertEqual(rapor["plan_uyumu"]["bulundu"], 12)
+        # gorsel_uyum t yerine anT kullanır: kayma -300 ms değil ~0 ms olur
+        self.assertEqual(rapor["gorsel_uyum"]["olay_sayisi"], 12)
+        self.assertTrue(rapor["gorsel_uyum"]["guvenli"])
+        self.assertLessEqual(abs(rapor["gorsel_uyum"]["kayma_ms"]), 34.0)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 Kullanım:
   ses_oneri.py <vid>          Önerileri gösterir, dosyalara dokunmaz
   ses_oneri.py <vid> --yaz    Yedek alır, ses.json içindeki ilgili sayıları günceller
+  ses_oneri.py <vid> --vurus  Vuruşu az farkla kaçıran "an" satırlarını müziğe oturtmayı da önerir
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import esitle
 import parca
+import ses_dinle
 import ses_olc
 import ses_tasarim
 from ses_ortak import PROJE_KOKU as _VARSAYILAN_KOK, utf8_konsol
@@ -359,7 +361,30 @@ def _atomik_yaz(hedef: Path, veri: bytes) -> None:
         raise
 
 
-def _siradaki_komutlar(vid: str) -> list[str]:
+def _vurus_onerileri(
+    vid: str,
+    ham_veri: dict[str, Any],
+    esitleme: dict[str, Any] | None,
+    capalar: tuple[list[float], list[float]] | None,
+    sahne_baslari: list[float],
+) -> tuple[list[dict[str, Any]], str | None]:
+    """"an" satırlarını vuruşa oturtacak değişiklikler ve varsa açıklama satırı."""
+    sure = float(ham_veri["sureSn"])
+    video_sure = float((esitleme or {}).get("sureSn", sure))
+    eski_kok = ses_dinle.PROJE_KOKU
+    ses_dinle.PROJE_KOKU = PROJE_KOKU
+    try:
+        muzik = ses_dinle.muzik_vuruslari(vid, float(ham_veri["bpm"]), video_sure)
+        sozcukler = [float(k["b"]) for k in ses_dinle._kelimeler(vid)]
+    finally:
+        ses_dinle.PROJE_KOKU = eski_kok
+    if not muzik["belirgin"]:
+        return [], "Müzikte belirgin ve sabit vuruş bulunamadı; vuruş önerisi yok."
+    olaylar = list(ham_veri.get("olaylar", []))
+    return ses_dinle.an_vurus_onerileri(olaylar, muzik["vuruslar"], capalar, sure, sahne_baslari, sozcukler), None
+
+
+def _siradaki_komutlar(vid: str, an_degisti: bool = False) -> list[str]:
     mp3_var = (PROJE_KOKU / "seslendirme" / f"{vid}.mp3").is_file()
     wav_var = (PROJE_KOKU / "seslendirme" / f"{vid}.wav").is_file()
     komutlar: list[str] = []
@@ -369,7 +394,8 @@ def _siradaki_komutlar(vid: str) -> list[str]:
         komutlar.append(f"npm run ses -- {vid} --ses seslendirme/{vid}.wav")
     else:
         komutlar.append(f"npm run ses -- {vid}")
-    komutlar.append(f"npm run parca -- ses {vid}")
+    # An görüntüyü de oynatır; yalnız sesi değiştirmek yetmez
+    komutlar.append(f"npm run parca -- {'degisen' if an_degisti else 'ses'} {vid}")
     return komutlar
 
 
@@ -380,6 +406,7 @@ def _arguman_ayristir(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("vid", help="Video kimliği (src/videolar/<vid>)")
     parser.add_argument("--yaz", action="store_true", help="Önerilen sayıları ses.json içine yazar.")
+    parser.add_argument("--vurus", action="store_true", help="Vuruşu az farkla kaçıran anları müziğin vuruşuna oturtur.")
     return parser.parse_args(argv)
 
 
@@ -420,6 +447,12 @@ def main(argv: list[str] | None = None) -> int:
         sonuc = onerileri_bul(ham_olaylar, yazi_eslesmeleri, sahne_baslari, capalar, gorsel_zamanlar)
         degisiklikler = sonuc["degisiklikler"]
         elle_bak = list(sonuc["elle_bak"])
+        vurus_degisiklikleri: list[dict[str, Any]] = []
+        if args.vurus:
+            vurus_degisiklikleri, aciklama = _vurus_onerileri(vid, ham_veri, esitleme, capalar, sahne_baslari)
+            degisiklikler = degisiklikler + vurus_degisiklikleri
+            if aciklama:
+                elle_bak.append(aciklama)
         if int(yazi_bilgi.get("okunamayan", 0)) > 0:
             elle_bak.append(
                 f"elle bak: Video.tsx içinde {int(yazi_bilgi['okunamayan'])} HareketliYazi zamanı okunamadı"
@@ -440,7 +473,7 @@ def main(argv: list[str] | None = None) -> int:
             if vid in ses_tasarim.ESKI_VIDEOLAR:
                 print("Yalnız bilgi: ilk 10 video değiştirilmez.")
             else:
-                print(f"Yazmak için: npm run ses-oneri -- {vid} --yaz")
+                print(f"Yazmak için: npm run ses-oneri -- {vid}{' --vurus' if args.vurus else ''} --yaz")
             return 0
 
         yeni_metin = metinde_degistir(ham_metin, degisiklikler)
@@ -456,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Güncellendi: {ses_yol} ({len(degisiklikler)} değişiklik)")
         print(f"Yedek: {yedek_yol}")
         print("Sıradaki komutlar:")
-        for komut in _siradaki_komutlar(vid):
+        for komut in _siradaki_komutlar(vid, bool(vurus_degisiklikleri)):
             print(f"  {komut}")
         return 0
     except Exception as hata:

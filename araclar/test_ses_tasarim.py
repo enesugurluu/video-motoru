@@ -365,5 +365,205 @@ class TestMasterOlcum(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(cikti)))
 
 
+class TestAnSesi(unittest.TestCase):
+    def setUp(self) -> None:
+        self._gecici = tempfile.TemporaryDirectory()
+        self.kok = Path(self._gecici.name)
+        self.earshot = self.kok / "earshot"
+        self.earshot.mkdir()
+        st._onbellek.clear()
+        st._earshot_onbellek.clear()
+        self._yama_earshot = mock.patch.object(st, "EARSHOT_KLASORU", self.earshot)
+        self._yama_earshot.start()
+
+        # Yapay an sesleri (üretilmemiş gerçek kayıtlara bağlı değil)
+        t = np.arange(int(round(0.60 * ORNEK_HIZI)), dtype=np.float64) / ORNEK_HIZI
+        ton = 0.4 * np.sin(2.0 * np.pi * 600.0 * t)
+        wav_yaz(self.earshot / "savur-1.wav", np.column_stack([ton, ton]), sr=ORNEK_HIZI, bit=16)
+        _darbe_wav_yaz(self.earshot / "catirti-1.wav", sure_sn=0.20, tepe_sn=0.03, genlik=0.6)
+        _darbe_wav_yaz(self.earshot / "darbe-1.wav", sure_sn=0.20, tepe_sn=0.03, genlik=0.5)
+        _darbe_wav_yaz(self.earshot / "alt_dusus-1.wav", sure_sn=0.20, tepe_sn=0.03, genlik=0.4)
+        _darbe_wav_yaz(self.earshot / "vurus-1.wav", sure_sn=0.20, tepe_sn=0.01, genlik=0.5, bas_genlik=0.2)
+
+        _katalog_yaz(
+            self.earshot,
+            {
+                "savur": {
+                    "ses": "whoosh_fast/reverse",
+                    "hedefTepeSn": 0.30,
+                    "varyantlar": [{"dosya": "savur-1.wav", "tohum": 0, "tepeSn": 0.30, "kazancDb": 0.0, "sha256": "0"}],
+                },
+                "catirti": {
+                    "ses": "door/slam",
+                    "hedefTepeSn": 0.03,
+                    "varyantlar": [{"dosya": "catirti-1.wav", "tohum": 0, "tepeSn": 0.03, "kazancDb": 0.0, "sha256": "1"}],
+                },
+                "darbe": {
+                    "ses": "impact/punch",
+                    "hedefTepeSn": 0.03,
+                    "varyantlar": [{"dosya": "darbe-1.wav", "tohum": 0, "tepeSn": 0.03, "kazancDb": 0.0, "sha256": "2"}],
+                },
+                "alt_dusus": {
+                    "ses": "sub_drop/punch",
+                    "hedefTepeSn": 0.03,
+                    "varyantlar": [{"dosya": "alt_dusus-1.wav", "tohum": 0, "tepeSn": 0.03, "kazancDb": 0.0, "sha256": "3"}],
+                },
+                "vurus": {
+                    "ses": "boom/deep",
+                    "hedefTepeSn": None,
+                    "varyantlar": [{"dosya": "vurus-1.wav", "tohum": 0, "tepeSn": 0.01, "kazancDb": 0.0, "sha256": "4"}],
+                },
+            },
+        )
+
+    def tearDown(self) -> None:
+        self._yama_earshot.stop()
+        st._onbellek.clear()
+        st._earshot_onbellek.clear()
+        self._gecici.cleanup()
+
+    def test_seyrelt_an_yokken_ayni_an_varken_yakini_atar(self) -> None:
+        ansiz = [
+            {"t": 1.0, "efekt": "vurus", "db": 0.0},
+            {"t": 1.3, "efekt": "whoosh", "db": 0.0},
+            {"t": 2.5, "efekt": "damga", "db": 0.0},
+            {"t": 2.7, "efekt": "pop", "db": 0.0},
+        ]
+        s_ansiz = st._seyrelt(ansiz)
+        self.assertEqual([(o["t"], o["efekt"], o["db"]) for o in s_ansiz], [(1.0, "vurus", -2.0), (2.5, "damga", -2.0)])
+
+        katalog = st._earshot_katalog_oku()
+        karisik = [
+            {"t": 2.0, "efekt": "catirti", "db": 0.0, "hiza": "tepe", "an": "carpma", "anT": 2.0},
+            {"t": 2.0, "efekt": "darbe", "db": -1.0, "hiza": "tepe", "an": "carpma", "anT": 2.0, "katman": True},
+            {"t": 2.5, "efekt": "vurus", "db": 0.0},   # anT=2.0'a 0.5 sn -> atılır
+            {"t": 3.2, "efekt": "vurus", "db": 0.0},   # anT=2.0'a 1.2 sn -> kalır
+        ]
+        seyrek = st._seyrelt(st._hiza_uygula(karisik, "earshot", katalog))
+        self.assertEqual([o["efekt"] for o in seyrek], ["catirti", "darbe", "vurus"])
+        self.assertEqual([o["db"] for o in seyrek], [0.0, -1.0, -2.0])
+        self.assertAlmostEqual(seyrek[2]["t"], 3.2)
+
+    def test_savurma_pan_yonu(self) -> None:
+        toplam = 2 * ORNEK_HIZI
+        rms = lambda a: float(np.sqrt(np.mean(a * a)))
+        for yon, bas_sag in ((1, True), (-1, False)):
+            with self.subTest(yon=yon):
+                olay = [{"t": 1.0, "efekt": "savur", "db": -1.0, "hiza": "tepe", "an": "savurma", "anT": 1.0,
+                         "pan": [0.8, -0.8] if yon == 1 else [-0.8, 0.8]}]
+                kanal = st._olaylari_yerlestir(
+                    toplam, olay, np.random.SeedSequence(11), efekt_kaynak="earshot", video_id="v"
+                )
+                bas_bol = kanal[int(0.72 * ORNEK_HIZI) : int(0.82 * ORNEK_HIZI)]
+                son_bol = kanal[int(1.18 * ORNEK_HIZI) : int(1.28 * ORNEK_HIZI)]
+                if bas_sag:
+                    self.assertGreater(rms(bas_bol[:, 1]), rms(bas_bol[:, 0]))
+                    self.assertGreater(rms(son_bol[:, 0]), rms(son_bol[:, 1]))
+                else:
+                    self.assertGreater(rms(bas_bol[:, 0]), rms(bas_bol[:, 1]))
+                    self.assertGreater(rms(son_bol[:, 1]), rms(son_bol[:, 0]))
+
+    def test_seslendirme_ducking_an_kanali(self) -> None:
+        n = ORNEK_HIZI
+        t = np.arange(n, dtype=np.float64) / ORNEK_HIZI
+        ses = np.column_stack([0.3 * np.sin(2.0 * np.pi * 400.0 * t)] * 2)
+        ton = np.column_stack([0.2 * np.sin(2.0 * np.pi * 800.0 * t)] * 2)
+
+        iki = st._seslendirme_ducking_uygula(ton, ton, ses, sr=ORNEK_HIZI)
+        self.assertEqual(len(iki), 2)
+
+        uc = st._seslendirme_ducking_uygula(ton, ton, ses, sr=ORNEK_HIZI, an_kanali=ton)
+        self.assertEqual(len(uc), 3)
+        _, ef_cik, an_cik = uc
+        rms = lambda a: float(np.sqrt(np.mean(a * a)))
+        dilim = slice(int(0.3 * ORNEK_HIZI), int(0.9 * ORNEK_HIZI))
+        an_kisma_db = -20.0 * np.log10(rms(an_cik[dilim]) / rms(ton[dilim]))
+        ef_kisma_db = -20.0 * np.log10(rms(ef_cik[dilim]) / rms(ton[dilim]))
+        self.assertGreater(an_kisma_db, 2.0)
+        self.assertLessEqual(an_kisma_db, 3.0 + 1e-6)
+        self.assertGreater(ef_kisma_db, 6.0)
+
+    def test_kutuphane_kaynakla_an_ve_esit_eskimesi(self) -> None:
+        vid_kl = self.kok / "src/videolar/deneme"
+        vid_kl.mkdir(parents=True)
+
+        # 1) kutuphane + an -> hata
+        (vid_kl / "ses.json").write_text(
+            json.dumps({
+                "sureSn": 5.0,
+                "bpm": 120,
+                "tarz": "gerilim",
+                "efektKaynak": "kutuphane",
+                "olaylar": [{"t": 1.0, "an": "carpma"}],
+            }),
+            encoding="utf-8",
+        )
+        with mock.patch.object(st, "PROJE_KOKU", self.kok):
+            with self.assertRaisesRegex(ValueError, "earshot"):
+                st.plan_oku("deneme", False)
+
+        # 2) Güncel ve eskimiş ses.esit.json denetimi (uzatılan bölümde genislet kuralıyla t=5.5 -> 5.5)
+        (vid_kl / "esitleme.json").write_text(
+            json.dumps({"sureSn": 12.0, "capa": [[0, 0], [5, 5], [10, 12]]}),
+            encoding="utf-8",
+        )
+        (vid_kl / "ses.json").write_text(
+            json.dumps({
+                "sureSn": 10.0,
+                "bpm": 120,
+                "tarz": "gerilim",
+                "olaylar": [{"t": 5.5, "an": "carpma", "guc": 1.0}],
+            }),
+            encoding="utf-8",
+        )
+        (vid_kl / "ses.esit.json").write_text(
+            json.dumps({
+                "sureSn": 12.0,
+                "bpm": 120,
+                "tarz": "gerilim",
+                "olaylar": [{"t": 5.5, "an": "carpma", "guc": 1.0}],
+            }),
+            encoding="utf-8",
+        )
+        with mock.patch.object(st, "PROJE_KOKU", self.kok):
+            plan = st.plan_oku("deneme", False)
+            self.assertEqual(plan["video_id"], "deneme")
+            self.assertEqual(len(plan["anlar"]), 1)
+            ef, an_k = st.efekt_kanallari(plan, int(round(12.0 * ORNEK_HIZI)))
+            self.assertIsNotNone(an_k)
+            self.assertEqual(float(np.abs(ef).max()), 0.0)
+            self.assertGreater(float(np.abs(an_k).max()), 0.0)
+
+            # Zaman > 2 ms kayınca eskimiş hatası
+            (vid_kl / "ses.json").write_text(
+                json.dumps({
+                    "sureSn": 10.0,
+                    "bpm": 120,
+                    "tarz": "gerilim",
+                    "olaylar": [{"t": 5.51, "an": "carpma", "guc": 1.0}],
+                }),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "esitle.py"):
+                st.plan_oku("deneme", False)
+
+            # İki dosyada da an yokken esitleme.json okunmaz
+            (vid_kl / "esitleme.json").unlink()
+            for ad in ("ses.json", "ses.esit.json"):
+                (vid_kl / ad).write_text(
+                    json.dumps({
+                        "sureSn": 5.0,
+                        "bpm": 120,
+                        "tarz": "gerilim",
+                        "olaylar": [{"t": 1.0, "efekt": "vurus"}],
+                    }),
+                    encoding="utf-8",
+                )
+            plan_ansiz = st.plan_oku("deneme", False)
+            self.assertEqual(plan_ansiz["anlar"], [])
+            _, an_yok = st.efekt_kanallari(plan_ansiz, int(round(5.0 * ORNEK_HIZI)))
+            self.assertIsNone(an_yok)
+
+
 if __name__ == "__main__":
     unittest.main()

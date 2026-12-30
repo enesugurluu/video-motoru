@@ -768,6 +768,20 @@ def _gorsel_denetim(paket: Path, vid: str, *ek: str) -> bool:
     return r.returncode != 0
 
 
+def _an_hatirlat(vid: str) -> None:
+    """ses.json içinde an varsa görüntünün de güncellenmesi gerektiğini hatırlatır."""
+    yol = PROJE_KOKU / "src/videolar" / vid / "ses.json"
+    if not yol.is_file():
+        return
+    try:
+        veri = json.loads(yol.read_text("utf-8"))
+    except (OSError, ValueError):
+        return
+    olaylar = veri.get("olaylar") if isinstance(veri, dict) else None
+    if any(isinstance(o, dict) and "an" in o for o in olaylar or []):
+        print(f"Anlar görüntüyü de değiştirir. An ekleyip çıkardıysan: npm run parca -- degisen {vid}")
+
+
 def _ses_olcumu(vid: str, hedef: Path) -> None:
     """Üretilen MP4 üzerinde ses ölçümünü çalıştırır; hata olsa da çıkış kodunu değiştirmez."""
     betik = PROJE_KOKU / "araclar/ses_olc.py"
@@ -1055,6 +1069,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Uyarı: iz {iz_hal}, güncellenmedi.")
             print(f"Ses güncellendi: {hedef.name}")
             _ses_olcumu(vid, hedef)
+            _an_hatirlat(vid)
         elif args.komut == "tam":
             toplam, _ = sahneleri_oku(vid)
             veri = altyazi.kur(vid)

@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ses_efekt import EFEKT_ADLARI, efekt_uret, gecis_uygula
+from ses_efekt import EFEKT_ADLARI, efekt_uret, gecis_uygula, pan_uygula
 from ses_muzik import TARZ_ADLARI, muzik_uret
 from ses_ortak import (
     ORNEK_HIZI,
@@ -34,6 +34,7 @@ from ses_ortak import (
     yeniden_ornekle,
 )
 
+import an_ses
 import yazi_ses
 
 # Hedef mastering sınırları
@@ -160,16 +161,20 @@ def _hiza_uygula(
 
 def _seyrelt(olaylar: list[dict[str, Any]], aralik_sn: float = 0.9) -> list[dict[str, Any]]:
     """Konuşma varken efekt yığılmasını önler: birbirine yakın olayların en önemlisi kalır."""
-    olaylar = [
+    an_olaylari = [o for o in olaylar if "an" in o]
+    an_zamanlari = [float(o.get("anT", o["t"])) for o in an_olaylari]
+    siradan = [
         {**o, "db": float(o.get("db", 0)) + (KONUSMALI_DB.get(str(o["efekt"]), 0.0) or 0.0)}
         for o in olaylar
-        if KONUSMALI_DB.get(str(o["efekt"]), 0.0) is not None
+        if "an" not in o
+        and KONUSMALI_DB.get(str(o["efekt"]), 0.0) is not None
+        and all(abs(float(o["t"]) - at) >= aralik_sn for at in an_zamanlari)
     ]
     secilen: list[dict[str, Any]] = []
-    for o in sorted(olaylar, key=lambda q: -(float(q.get("db", 0)) + ONCELIK.get(str(q["efekt"]), 0.0))):
+    for o in sorted(siradan, key=lambda q: -(float(q.get("db", 0)) + ONCELIK.get(str(q["efekt"]), 0.0))):
         if all(abs(float(o["t"]) - float(q["t"])) >= aralik_sn for q in secilen):
             secilen.append(o)
-    return sorted(secilen, key=lambda q: float(q["t"]))
+    return sorted(an_olaylari + secilen, key=lambda q: float(q["t"]))
 
 
 def _kayan_maks(x: np.ndarray, pencere: int) -> np.ndarray:
@@ -309,7 +314,8 @@ def _seslendirme_ducking_uygula(
     efekt: np.ndarray,
     ses: np.ndarray,
     sr: int = ORNEK_HIZI,
-) -> tuple[np.ndarray, np.ndarray]:
+    an_kanali: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray] | tuple[np.ndarray, np.ndarray, np.ndarray]:
     """--ses verildiğinde müzik ve efekti seslendirme altına yan-zincirle kısar."""
     n = ses.shape[0]
     adim = 48
@@ -326,7 +332,12 @@ def _seslendirme_ducking_uygula(
     muzik = muzik * (1.0 - duck_ornek) + oyuk * duck_ornek
     muzik_kaz = np.interp(idx, zaman, 10.0 ** ((-9.0 * ducker) / 20.0))
     efekt_kaz = np.interp(idx, zaman, 10.0 ** ((-8.0 * ducker) / 20.0))
-    return muzik * muzik_kaz[:, None], efekt * efekt_kaz[:, None]
+    muzik_cik = muzik * muzik_kaz[:, None]
+    efekt_cik = efekt * efekt_kaz[:, None]
+    if an_kanali is None:
+        return muzik_cik, efekt_cik
+    an_kaz = np.interp(idx, zaman, 10.0 ** ((-3.0 * ducker) / 20.0))
+    return muzik_cik, efekt_cik, an_kanali * an_kaz[:, None]
 
 
 def _netlik_yaz(ses: np.ndarray, efekt: np.ndarray, muzik: np.ndarray, sr: int = ORNEK_HIZI) -> None:
@@ -512,11 +523,13 @@ def _olaylari_yerlestir(
 
     # Bilinmeyen efekt adını en başta açık hata ile yakala
     gecerli_kume = set(EFEKT_ADLARI)
+    if efekt_kaynak == "earshot" and katalog is not None:
+        gecerli_kume |= set(katalog.get("efektler", {}).keys())
     for i, olay in enumerate(olaylar):
         ad = str(olay.get("efekt", ""))
         if ad not in gecerli_kume:
             raise ValueError(
-                f"Olay #{i} bilinmeyen efekt adı: '{ad}'. Geçerli efektler: {', '.join(EFEKT_ADLARI)}"
+                f"Olay #{i} bilinmeyen efekt adı: '{ad}'. Geçerli efektler: {', '.join(sorted(gecerli_kume))}"
             )
 
     olaylar = _hiza_uygula(olaylar, efekt_kaynak, katalog)
@@ -560,6 +573,10 @@ def _olaylari_yerlestir(
             rng_ef = np.random.default_rng(alt_t)
             ef = efekt_uret(ad, rng_ef, sr=sr) * (db_to_lin(db) * referans_olcek)
             bas = int(round(an_sn * sr))
+
+        if "pan" in olay:
+            pan_bas, pan_son = float(olay["pan"][0]), float(olay["pan"][1])
+            ef = pan_uygula(ef, np.linspace(pan_bas, pan_son, ef.shape[0]))
 
         if bas >= toplam_ornek:
             continue
@@ -627,12 +644,82 @@ def kancayi_uygula(olaylar: list[dict[str, Any]], yeni: list[dict[str, Any]], so
     return yeni + [o for o in olaylar if float(o["t"]) >= son - 1e-6]
 
 
+def efekt_kanallari(
+    plan: dict[str, Any],
+    toplam_ornek: int,
+    sr: int = ORNEK_HIZI,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Sıradan efektler ile an efektlerini ayrı kanallara yerleştirir."""
+    olaylar = plan["olaylar"]
+    an_olaylari = [o for o in olaylar if "an" in o]
+
+    def yerlestir(liste: list[dict[str, Any]]) -> np.ndarray:
+        return _olaylari_yerlestir(
+            toplam_ornek,
+            liste,
+            plan["tohum_efekt"],
+            sr=sr,
+            efekt_kaynak=plan["kaynak"],
+            video_id=plan["video_id"],
+            katalog=plan["katalog"],
+        )
+
+    efekt = yerlestir([o for o in olaylar if "an" not in o])
+    return efekt, yerlestir(an_olaylari) if an_olaylari else None
+
+
+def _esit_an_denetle(video_id: str, ses_yolu: Path, esit_olaylar: list[dict[str, Any]]) -> None:
+    """ses.esit.json içindeki an olaylarının ses.json ile güncel olduğunu denetler."""
+    if not ses_yolu.is_file():
+        return
+    ham_veri: dict[str, Any] = json.loads(ses_yolu.read_text(encoding="utf-8"))
+    ham_olaylar = list(ham_veri.get("olaylar", []))
+    ham_anlar = [o for o in ham_olaylar if isinstance(o, dict) and "an" in o]
+    esit_anlar = [o for o in esit_olaylar if isinstance(o, dict) and "an" in o]
+    if not ham_anlar and not esit_anlar:
+        return
+
+    esitleme_yolu = ses_yolu.with_name("esitleme.json")
+    if not esitleme_yolu.is_file():
+        raise FileNotFoundError(
+            f"Eşitleme dosyası bulunamadı: {esitleme_yolu}. "
+            f"Çözüm: araclar/esitle.py {video_id} çalıştır."
+        )
+    import esitle
+
+    es = json.loads(esitleme_yolu.read_text(encoding="utf-8"))
+    noktalar = esitle.genislet(es["capa"])
+    os_, vs = zip(*noktalar)
+    cevir = lambda t: round(float(np.interp(t, os_, vs)), 3)
+    an_ses.dogrula(ham_olaylar, float(ham_veri["sureSn"]), cevir)
+
+    cozum = f"ses.esit.json eskimiş; önce 'araclar/esitle.py {video_id}' çalıştır."
+    if len(ham_anlar) != len(esit_anlar):
+        raise ValueError(
+            f"An sayısı uyuşmuyor (ses.json: {len(ham_anlar)}, ses.esit.json: {len(esit_anlar)}). {cozum}"
+        )
+    for i, (h, e) in enumerate(zip(ham_anlar, esit_anlar)):
+        beklenen_t = cevir(float(h["t"]))
+        fark = abs(beklenen_t - float(e["t"]))
+        h_guc = float(h.get("guc", 1.0))
+        e_guc = float(e.get("guc", 1.0))
+        h_yon = int(round(float(h.get("yon", 1))))
+        e_yon = int(round(float(e.get("yon", 1))))
+        if (
+            h.get("an") != e.get("an")
+            or abs(h_guc - e_guc) > 1e-6
+            or h_yon != e_yon
+            or fark > 0.002 + 1e-9
+        ):
+            raise ValueError(f"An #{i} ses.json ile uyuşmuyor. {cozum}")
+
+
 def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None, kanca: str | None = None) -> dict[str, Any]:
     """Video ses planını (ses.esit.json varsa öncelikli) okur, doğrular ve tohumları üretir."""
-    json_yolu = PROJE_KOKU / "src" / "videolar" / video_id / "ses.json"
-    esit = json_yolu.with_name("ses.esit.json")  # araclar/esitle.py yazar
-    if esit.is_file():
-        json_yolu = esit
+    ses_yolu = PROJE_KOKU / "src" / "videolar" / video_id / "ses.json"
+    esit = ses_yolu.with_name("ses.esit.json")  # araclar/esitle.py yazar
+    esit_var = esit.is_file()
+    json_yolu = esit if esit_var else ses_yolu
     if not json_yolu.is_file():
         raise FileNotFoundError(f"Ses tanım dosyası bulunamadı: {json_yolu}")
 
@@ -641,6 +728,9 @@ def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None
     bpm = float(veri["bpm"])
     tarz = str(veri["tarz"]).strip().lower()
     ham_olaylar = list(veri.get("olaylar", []))
+    if esit_var:
+        _esit_an_denetle(video_id, ses_yolu, ham_olaylar)
+
     if kanca is not None:
         import parca
 
@@ -648,7 +738,11 @@ def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None
         if kanca not in kancalar:
             raise ValueError(f"ses.kanca.json içinde '{kanca}' yok. Olanlar: {', '.join(kancalar) or 'yok'}")
         ham_olaylar = kancayi_uygula(ham_olaylar, kancalar[kanca], parca.sahneleri_oku(video_id)[1][0][1] / parca.FPS)
+
+    an_ses.dogrula(ham_olaylar, sure_sn)
+    anlar = [o for o in ham_olaylar if isinstance(o, dict) and "an" in o]
     olaylar = yazi_ses.ac(ham_olaylar)
+    olaylar = an_ses.ac(olaylar)
 
     ham_kaynak = (
         efekt_kaynak
@@ -656,6 +750,10 @@ def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None
         else veri.get("efektKaynak", "kutuphane" if video_id in ESKI_VIDEOLAR else "earshot")
     )
     kaynak = _kaynak_dogrula(ham_kaynak)
+    if anlar and kaynak != "earshot":
+        raise ValueError(
+            f"An olayları yalnız 'earshot' efekt kaynağında kullanılabilir (mevcut kaynak: '{kaynak}')."
+        )
 
     katalog = _earshot_katalog_oku() if kaynak == "earshot" else None
     olaylar = _hiza_uygula(olaylar, kaynak, katalog)
@@ -676,8 +774,10 @@ def plan_oku(video_id: str, seslendirmeli: bool, efekt_kaynak: str | None = None
     tohum_muzik, tohum_efekt = ana_tohum.spawn(2)
 
     return {
+        "video_id": video_id,
         "veri": veri,
         "olaylar": olaylar,
+        "anlar": anlar,
         "kaynak": kaynak,
         "katalog": katalog,
         "tohum_muzik": tohum_muzik,
@@ -698,11 +798,9 @@ def main(argv: list[str] | None = None) -> int:
         tarz = str(veri["tarz"]).strip().lower()
         bolumler = list(veri.get("bolumler", []))
         sus = list(veri.get("sus", []))
-        olaylar = plan["olaylar"]
+        anlar = plan["anlar"]
         efekt_kaynak = plan["kaynak"]
-        katalog = plan["katalog"]
         tohum_muzik = plan["tohum_muzik"]
-        tohum_efekt = plan["tohum_efekt"]
 
         if efekt_kaynak == "kutuphane":
             print("Efekt kaynağı: kutuphane (ElevenLabs; ücretsiz planda ticari hak yok)")
@@ -712,15 +810,7 @@ def main(argv: list[str] | None = None) -> int:
         toplam_ornek = int(round(sure_sn * ORNEK_HIZI))
 
         # 1) Efekt kanalı (bilinmeyen efekt varsa erken hata verir)
-        efekt_kanali = _olaylari_yerlestir(
-            toplam_ornek,
-            olaylar,
-            tohum_efekt,
-            sr=ORNEK_HIZI,
-            efekt_kaynak=efekt_kaynak,
-            video_id=video_id,
-            katalog=katalog,
-        )
+        efekt_kanali, an_kanali = efekt_kanallari(plan, toplam_ornek, sr=ORNEK_HIZI)
 
         # 2) Prosedürel müzik kanalı
         hazir_muzik = MUZIK_KLASORU / f"{video_id}.wav"
@@ -740,19 +830,33 @@ def main(argv: list[str] | None = None) -> int:
                 sr=ORNEK_HIZI,
             )
 
-        # 3) Efekt vuruşlarında müziği 2-4 dB kıs (efektler önde)
-        muzik_kanali = _efekt_ducking_uygula(muzik_kanali, efekt_kanali, sr=ORNEK_HIZI)
+        # 3) Efekt vuruşlarında müziği 2-4 dB kıs (efektler önde); anlar önce müziği kendi kuralıyla işler
+        ham_muzik = muzik_kanali
+        if an_kanali is not None:
+            muzik_kanali = an_ses.muzik_isle(muzik_kanali, anlar, sr=ORNEK_HIZI)
+        tum_efekt = efekt_kanali if an_kanali is None else efekt_kanali + an_kanali
+        muzik_kanali = _efekt_ducking_uygula(muzik_kanali, tum_efekt, sr=ORNEK_HIZI)
 
         # 4) İsteğe bağlı seslendirme + yan-zincir ducking
         if args.ses_yolu:
             ses_kanali = _seslendirme_hazirla(Path(args.ses_yolu), toplam_ornek, sr=ORNEK_HIZI)
-            muzik_kanali, efekt_kanali = _seslendirme_ducking_uygula(
-                muzik_kanali, efekt_kanali, ses_kanali, sr=ORNEK_HIZI
+            muzik_kanali, tum_efekt, *kalan = _seslendirme_ducking_uygula(
+                muzik_kanali, efekt_kanali, ses_kanali, sr=ORNEK_HIZI, an_kanali=an_kanali
             )
-            ham_miks = ses_kanali + efekt_kanali + muzik_kanali
-            _netlik_yaz(ses_kanali, efekt_kanali, muzik_kanali)
+            if kalan:
+                an_kanali = kalan[0]
+                tum_efekt = tum_efekt + an_kanali
+            ham_miks = ses_kanali + tum_efekt + muzik_kanali
+            _netlik_yaz(ses_kanali, tum_efekt, muzik_kanali)
         else:
-            ham_miks = efekt_kanali + muzik_kanali
+            ham_miks = tum_efekt + muzik_kanali
+
+        if an_kanali is not None:
+            for r in an_ses.one_cikma(an_kanali, ham_muzik, anlar, sr=ORNEK_HIZI):
+                print(
+                    f"{'' if r['yeterli'] else 'UYARI: '}An {r['an']} {r['t']:.2f} sn: "
+                    f"müzikten {r['tam_db']:+.1f} dB (telefon {r['telefon_db']:+.1f} dB)"
+                )
 
         # 5) Master zinciri (-14 LUFS ±0.7, TP <= -1.2 dBTP, DC/tıklama yok)
         miks = _master_isle(ham_miks, sr=ORNEK_HIZI)

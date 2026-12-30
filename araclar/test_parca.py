@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -555,6 +557,43 @@ class TestBolunmusRender(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(parca.ParcaHata, "eksik/uyuşmuyor"):
                     parca._iz_render(Path("paket"), "ornek", iz_kl, 0, 120)
+
+
+class TestAnHatirlat(unittest.TestCase):
+    def test_an_varken_yazar_ses_json_yokken_gectigi_sessiz(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            kok = Path(d)
+            vid_kl = kok / "src/videolar/deneme"
+            vid_kl.mkdir(parents=True)
+
+            # ses.json yokken sessizce geçer
+            buf_yok = io.StringIO()
+            with mock.patch.object(parca, "PROJE_KOKU", kok), contextlib.redirect_stdout(buf_yok):
+                parca._an_hatirlat("deneme")
+            self.assertEqual(buf_yok.getvalue(), "")
+
+            # ses.json var ama an yok
+            (vid_kl / "ses.json").write_text(
+                json.dumps({"olaylar": [{"t": 1.0, "efekt": "vurus"}]}),
+                encoding="utf-8",
+            )
+            buf_ansiz = io.StringIO()
+            with mock.patch.object(parca, "PROJE_KOKU", kok), contextlib.redirect_stdout(buf_ansiz):
+                parca._an_hatirlat("deneme")
+            self.assertEqual(buf_ansiz.getvalue(), "")
+
+            # ses.json içinde an varken hatırlatma yazar
+            (vid_kl / "ses.json").write_text(
+                json.dumps({"olaylar": [{"t": 2.38, "an": "carpma"}]}),
+                encoding="utf-8",
+            )
+            buf_anli = io.StringIO()
+            with mock.patch.object(parca, "PROJE_KOKU", kok), contextlib.redirect_stdout(buf_anli):
+                parca._an_hatirlat("deneme")
+            self.assertIn(
+                "Anlar görüntüyü de değiştirir. An ekleyip çıkardıysan: npm run parca -- degisen deneme",
+                buf_anli.getvalue(),
+            )
 
 
 if __name__ == "__main__":
