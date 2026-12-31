@@ -39,7 +39,21 @@ SILIK_KONTRAST = 1.5
 HARF_UST = 0.19  # Archivo satır kutusunun büyük harf üstünde kalan payı (punto katı)
 HARF_ALT = 0.21  # taban çizgisinin altında kalan pay
 KENAR_PAY = 16.0
-GUVENLI = (48.0, 1000.0, 180.0, 1500.0)  # sol, sag, ust, alt
+# Güvenli alan tek yerde tanımlıdır: src/kit/temel.ts içindeki GUVENLI (sol, sag, ust, alt).
+_TEMEL_TS = Path(__file__).resolve().parent.parent / "src/kit/temel.ts"
+
+
+def _guvenli_oku(yol: Path = _TEMEL_TS) -> tuple[float, float, float, float]:
+    m = re.search(r"export const GUVENLI\s*=\s*\{([^}]*)\}", yol.read_text("utf-8"))
+    if not m:
+        raise RuntimeError(f"GUVENLI tanımı bulunamadı: {yol}")
+    alan = {k: float(v) for k, v in re.findall(r"(sol|sag|ust|alt)\s*:\s*(-?\d+(?:\.\d+)?)", m.group(1))}
+    if set(alan) != {"sol", "sag", "ust", "alt"}:
+        raise RuntimeError(f"GUVENLI dört kenarı da içermeli: {m.group(0)}")
+    return alan["sol"], alan["sag"], alan["ust"], alan["alt"]
+
+
+GUVENLI = _guvenli_oku()  # sol, sag, ust, alt
 BINME_ORAN = 0.12
 PUNTO_UYARI = 34.0
 PUNTO_HATA = 26.0

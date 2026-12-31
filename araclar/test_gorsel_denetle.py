@@ -146,6 +146,23 @@ class TestEkran(unittest.TestCase):
         self.assertEqual(gd.kural_ekran(olcumler, fps=FPS), [])
 
 
+class TestGuvenliAlan(unittest.TestCase):
+    def test_temel_ts_den_okunur(self) -> None:
+        sol, sag, ust, alt = gd.GUVENLI
+        self.assertTrue(0 < sol < sag < gd.EN and 0 < ust < alt < gd.BOY, gd.GUVENLI)
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "temel.ts"
+            yol.write_text("export const GUVENLI = {sol: 10, sag: 20.5, ust: 30, alt: 40} as const;\n", "utf-8")
+            self.assertEqual(gd._guvenli_oku(yol), (10.0, 20.5, 30.0, 40.0))
+
+    def test_eksik_tanim_hata(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "temel.ts"
+            yol.write_text("export const GUVENLI = {sol: 84, sag: 940} as const;\n", "utf-8")
+            with self.assertRaises(RuntimeError):
+                gd._guvenli_oku(yol)
+
+
 class TestBinme(unittest.TestCase):
     def test_binme_yakalar(self) -> None:
         y1 = _yazi("ÜST", x=100, y=400, w=400, h=120, blok="div:0/a")
