@@ -362,7 +362,7 @@ Gerçek ülke sınırlarını çizer: kamera gezer, ülke boyanır, rota ilerler
 | Senaryonun ritmi | `npm run kanca -- ritim senaryolar/<ad>.txt 40` |
 
 - `hook`: her satır bir aday açılış. Selamlama ("merhaba", "selam"), "bugün" ve "bu videoda" kural dışıdır. En iyi aday zayıfsa ya da kural dışıysa çıkış kodu 1'dir.
-- `ekran`: `*vurgu*` ve `[eski>yeni]` işaretleri atılarak sayılır; 6 sözcüğü aşan yazı hata verir.
+- `ekran`: `*vurgu*` ve `[eski>yeni]` işaretleri atılarak sayılır; 6 sözcüğü aşan yazı hata verir. Video adı verilirse ilk sahneye ve orada kullanılan, aynı `Video.tsx` içinde tanımlı bileşenlere bakar. Yazılar başka dosyadaysa "DENETLENEMEDİ" yazar (çıkış kodu 2); yazıları satır satır bir dosyaya koyup onu ver.
 
 ## Kanca denemesi
 

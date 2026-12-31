@@ -23,6 +23,11 @@ class TestKancaKurallari(unittest.TestCase):
             with self.subTest(metin=metin):
                 self.assertTrue(self._bayrak(metin))
 
+    def test_selamla_baslayan_ozel_ad_selamlama_sayilmaz(self) -> None:
+        for metin in ("Selami Bey 1923'te öldü", "Selamet Vapuru 1916'da battı"):
+            with self.subTest(metin=metin):
+                self.assertEqual(self._bayrak(metin), [])
+
     def test_temiz_kanca_bayraksiz(self) -> None:
         self.assertEqual(self._bayrak("1925'te bir adam Eyfel Kulesi'ni iki kez sattı"), [])
 
@@ -53,6 +58,30 @@ class TestEkranYazisi(unittest.TestCase):
             "<Sahne bas={2} son={4}><HareketliYazi metin=\"İKİNCİ SAHNE BURAYA SAYILMAZ\" /></Sahne>\n"
         )
         self.assertEqual(sd.ilk_sahne_yazilari(kod), ["CEVABI SONRA AÇAR", "YENİ PARA", "PİL YOK"])
+
+    def test_ilk_sahnenin_yerel_bilesenleri_acilir(self) -> None:
+        kod = (
+            "const Baslik: React.FC = () => <Yazi metin=\"EV SAHİPLERİ\" />;\n"
+            "const Acilis: React.FC = () => {\n"
+            "  /* metin=\"YORUMDAKİ YAZI\" */\n"
+            "  return (\n    <Kamera>\n      <Yazi metin={'MONOPOLY'} />\n      <Baslik />\n    </Kamera>\n  );\n"
+            "};\n"
+            "const Ikinci: React.FC = () => {\n  return <Yazi metin=\"SAYILMAZ\" />;\n};\n"
+            "export const Video = () => (\n"
+            "  <Sahne bas={0} son={2}><Acilis /></Sahne>\n"
+            "  <Sahne bas={2} son={4}><Ikinci /></Sahne>\n"
+            ");\n"
+        )
+        self.assertEqual(sd.ilk_sahne_yazilari(kod), ["MONOPOLY", "EV SAHİPLERİ"])
+
+    def test_yazi_bulunamazsa_tamam_denmez(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "bos.txt"
+            yol.write_text("\n", "utf-8")
+            cikti = io.StringIO()
+            with redirect_stdout(cikti):
+                self.assertEqual(sd.main(["ekran", str(yol)]), 2)
+            self.assertNotIn("Tamam", cikti.getvalue())
 
     def test_ekran_kipi_cikis_kodu(self) -> None:
         with tempfile.TemporaryDirectory() as d:
