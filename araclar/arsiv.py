@@ -137,7 +137,7 @@ def lisans_denetle(kisa_ad: str, by_sa_kabul: bool = False) -> tuple[bool, bool,
     ham = (kisa_ad or "").strip()
     if not ham:
         return False, False, "lisans boş"
-    norm = re.sub(r"[\s_/\-]+", " ", ham.lower()).strip()
+    norm = re.sub(r"[\W_]+", " ", ham.lower()).strip()  # "NC," ve "(ND)" de ayrı sözcük olsun
     # CC 4.0'ın tam adları ("Attribution-ShareAlike", "NoDerivatives", "NonCommercial") kısa koda çevrilir;
     # yoksa "attribution sharealike" düz BY sanılır.
     norm = re.sub(r"\bshare ?alike\b", "sa", norm)
