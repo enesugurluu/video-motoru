@@ -8,6 +8,7 @@ Girdi : seslendirme/<id>.mp3 (ya da .flac, .m4a), seslendirme/<id>.zaman.json, s
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -60,11 +61,11 @@ def bosluk_dogrula(bosluk: list, kelime_sayisi: int) -> None:
         if not (isinstance(oge, (list, tuple)) and len(oge) == 2):
             raise SystemExit(f"HATA: bosluk öğesi [sıra, saniye] olmalı: {oge!r}")
         sira, sn = oge
-        if not isinstance(sira, int) or not 0 <= sira < kelime_sayisi - 1:
+        if type(sira) is not int or not 0 <= sira < kelime_sayisi - 1:
             raise SystemExit(f"HATA: bosluk sırası 0 ile {kelime_sayisi - 2} arasında olmalı (son sözcükten sonra boşluk olmaz): {sira!r}")
         if sira <= onceki:
             raise SystemExit(f"HATA: bosluk sıraları küçükten büyüğe ve tekrarsız olmalı: {sira} (önceki {onceki})")
-        if not isinstance(sn, (int, float)) or sn <= 0:
+        if type(sn) not in (int, float) or not math.isfinite(sn) or sn <= 0:
             raise SystemExit(f"HATA: bosluk süresi pozitif saniye olmalı: {sn!r}")
         onceki = sira
 
@@ -120,9 +121,12 @@ def main() -> int:
     for w, e in zip(kel, ek):
         w["b"], w["s"] = w["b"] + e, w["s"] + e
     if kel[-1]["s"] > es["sureSn"] - 0.8:
-        raise SystemExit("HATA: konuşma video sonuna sığmıyor (seslendirme/<id>.wav değişmedi)")
-    wav_yaz(gecici, y, sr=sr, bit=16)
-    os.replace(gecici, wav)
+        raise SystemExit(f"HATA: konuşma video sonuna sığmıyor (seslendirme/{vid}.wav değişmedi)")
+    try:
+        wav_yaz(gecici, y, sr=sr, bit=16)
+        os.replace(gecici, wav)
+    finally:
+        gecici.unlink(missing_ok=True)
 
     # 2) Müzik/efekt zamanları (bölüm sınırları vuruşa oturur)
     v = 60 / ham["bpm"]

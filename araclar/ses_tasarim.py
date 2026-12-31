@@ -869,10 +869,6 @@ def main(argv: list[str] | None = None) -> int:
             if args.cikti_yolu
             else PROJE_KOKU / "public" / "ses" / "miks" / f"{video_id}.wav"
         )
-        # Önce geçici dosyaya yazılır; ölçüm hedefteyse eski miksin yerine geçer, değilse eski miks korunur.
-        gecici_yol = cikti_yolu.with_name(cikti_yolu.name + ".yeni.tmp")
-        wav_yaz(gecici_yol, miks, sr=ORNEK_HIZI, bit=16)
-
         # 16-bit nicemlenmiş son sinyal üzerinde kesin ölçümler
         nicemli = np.clip(np.round(miks * 32767.0), -32768, 32767) / 32768.0
         son_lufs = lufs_olc(nicemli, ORNEK_HIZI)
@@ -882,10 +878,14 @@ def main(argv: list[str] | None = None) -> int:
         lufs_min = HEDEF_LUFS - LUFS_TOLERANS
         lufs_maks = HEDEF_LUFS + LUFS_TOLERANS
         hedefte = lufs_min <= son_lufs <= lufs_maks and son_tp <= HEDEF_TP_MAKS
+        # Ölçüm hedefteyse yazılır, değilse eski miks korunur. Geçici dosya, yarım kalan yazmaya karşıdır.
         if hedefte:
-            os.replace(gecici_yol, cikti_yolu)
-        else:
-            gecici_yol.unlink(missing_ok=True)
+            gecici_yol = cikti_yolu.with_name(cikti_yolu.name + ".yeni.tmp")
+            try:
+                wav_yaz(gecici_yol, miks, sr=ORNEK_HIZI, bit=16)
+                os.replace(gecici_yol, cikti_yolu)
+            finally:
+                gecici_yol.unlink(missing_ok=True)
 
         print(
             f"{'Ses yazıldı' if hedefte else 'Ses YAZILMADI (eski miks korundu)'}: {cikti_yolu} | Süre: {sure_sn:.2f} sn | Tarz: {tarz} ({bpm:.0f} BPM) | "

@@ -142,6 +142,15 @@ class TestSesOneri(unittest.TestCase):
         self.assertIn("elle bak: 3.00 sn vurus, görüntüdeki hareket 0.17 sn sonra", sonuc["elle_bak"])
         self.assertIn("… 2 tane daha", sonuc["elle_bak"])
 
+    def test_flac_kayitta_da_esitleme_onerilir(self) -> None:
+        kayit = self.kok / "seslendirme" / "ornek.flac"
+        kayit.parent.mkdir(parents=True, exist_ok=True)
+        kayit.write_bytes(b"")
+        with mock.patch.object(ses_oneri, "PROJE_KOKU", self.kok):
+            komutlar = ses_oneri._siradaki_komutlar("ornek")
+        self.assertIn("esitle.py ornek", komutlar[0])
+        self.assertIn("--ses seslendirme/ornek.wav", komutlar[1])
+
     def test_seslendirme_varsa_siradaki_komutlar(self) -> None:
         klasor = self._ornek_kopyala("ornek")
         ses_yol = klasor / "ses.json"
