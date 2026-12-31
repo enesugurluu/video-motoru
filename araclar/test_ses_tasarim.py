@@ -310,6 +310,22 @@ class TestEarshotMiks(unittest.TestCase):
         self.assertTrue(cikti.is_file())
 
 
+    def test_olcum_hedef_disindaysa_eski_miks_korunur(self) -> None:
+        cikti = self.kok / "ozel" / "kisik.wav"
+        cikti.parent.mkdir(parents=True)
+        cikti.write_bytes(b"ESKI_MIKS")
+        kisik = lambda x, sr=ORNEK_HIZI: np.asarray(x) * 0.0 + 1e-4
+        with (
+            mock.patch.object(st, "_master_isle", side_effect=kisik),
+            mock.patch.object(sys, "stderr", io.StringIO()) as err,
+        ):
+            kod, _, _, yol = self._main_calistir("kisik")
+        self.assertEqual(kod, 1)
+        self.assertEqual(yol, cikti)
+        self.assertEqual(cikti.read_bytes(), b"ESKI_MIKS")
+        self.assertEqual(list(cikti.parent.glob("*.tmp")), [])
+        self.assertIn("hedef dışında", err.getvalue())
+
 class TestKancaSesi(unittest.TestCase):
     def test_yalniz_ilk_sahnenin_efektleri_degisir(self) -> None:
         eski = [{"t": 0.1, "efekt": "vurus"}, {"t": 2.4, "efekt": "kesik"}, {"t": 5, "yazi": "fosfor"}]

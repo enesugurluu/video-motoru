@@ -1,13 +1,14 @@
 """Seslendirme, efekt ve altyazıyı src/videolar/<id>/esitleme.json çapalarına göre eşitler.
 
 Kullanım: esitle.py <id>
-Girdi : seslendirme/<id>.mp3, seslendirme/<id>.zaman.json, src/videolar/<id>/{ses,esitleme}.json
+Girdi : seslendirme/<id>.mp3 (ya da .flac, .m4a), seslendirme/<id>.zaman.json, src/videolar/<id>/{ses,esitleme}.json
 Çıktı : seslendirme/<id>.wav, src/videolar/<id>/ses.esit.json, altyazı (altyazi.py)
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -37,8 +38,42 @@ def genislet(capa: list[list[float]]) -> list[tuple[float, float]]:
     return s
 
 
+GIRDI_UZANTILARI = (".mp3", ".flac", ".m4a")
+
+
+def seslendirme_girdisi(vid: str, kok: Path = PROJE_KOKU) -> Path:
+    """Kaydı bulur. <id>.wav bu aracın çıktısıdır; girdi olarak kullanılırsa kayıt silinirdi."""
+    for uz in GIRDI_UZANTILARI:
+        yol = kok / f"seslendirme/{vid}{uz}"
+        if yol.is_file():
+            return yol
+    if (kok / f"seslendirme/{vid}.wav").is_file():
+        raise SystemExit(f"HATA: seslendirme/{vid}.wav bu aracın çıktısıdır ve üstüne yazılır. "
+                         f"Kaydını seslendirme/{vid}.flac ya da .mp3 adıyla koy.")
+    raise SystemExit(f"HATA: seslendirme/{vid}.mp3 (ya da .flac, .m4a) bulunamadı")
+
+
+def bosluk_dogrula(bosluk: list, kelime_sayisi: int) -> None:
+    """bosluk: [[sözcük sırası, saniye], ...]; sıra artmalı ve son sözcükten önce olmalı."""
+    onceki = -1
+    for oge in bosluk:
+        if not (isinstance(oge, (list, tuple)) and len(oge) == 2):
+            raise SystemExit(f"HATA: bosluk öğesi [sıra, saniye] olmalı: {oge!r}")
+        sira, sn = oge
+        if not isinstance(sira, int) or not 0 <= sira < kelime_sayisi - 1:
+            raise SystemExit(f"HATA: bosluk sırası 0 ile {kelime_sayisi - 2} arasında olmalı (son sözcükten sonra boşluk olmaz): {sira!r}")
+        if sira <= onceki:
+            raise SystemExit(f"HATA: bosluk sıraları küçükten büyüğe ve tekrarsız olmalı: {sira} (önceki {onceki})")
+        if not isinstance(sn, (int, float)) or sn <= 0:
+            raise SystemExit(f"HATA: bosluk süresi pozitif saniye olmalı: {sn!r}")
+        onceki = sira
+
+
 def main() -> int:
     utf8_konsol()
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
     vid = sys.argv[1]
     klasor = PROJE_KOKU / "src/videolar" / vid
     es = json.loads((klasor / "esitleme.json").read_text("utf-8"))
@@ -57,10 +92,13 @@ def main() -> int:
         raise SystemExit(f"HATA: {e}") from e
 
     # 1) Konuşma: kelime aralarına durak ekle
+    girdi = seslendirme_girdisi(vid)
+    bosluk_dogrula(es.get("bosluk", []), len(kel))
     wav = PROJE_KOKU / f"seslendirme/{vid}.wav"
-    subprocess.run([str(FF / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(PROJE_KOKU / f"seslendirme/{vid}.mp3"),
-                    "-ar", "48000", "-ac", "1", str(wav)], cwd=FF, check=True)
-    x, sr = wav_oku(wav)
+    gecici = wav.with_name(wav.name + ".yeni.tmp")
+    subprocess.run([str(FF / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(girdi),
+                    "-ar", "48000", "-ac", "1", "-f", "wav", str(gecici)], cwd=FF, check=True)
+    x, sr = wav_oku(gecici)
     x = x.reshape(len(x), -1)
     parcalar, son, ek = [], 0, [0.0] * len(kel)
     f = np.linspace(0, 1, int(sr * 0.008))[:, None]
@@ -74,11 +112,13 @@ def main() -> int:
             ek[j] += sn
     parcalar.append(x[son:])
     y = np.concatenate(parcalar)
-    wav_yaz(wav, y, sr=sr, bit=16)
     for w, e in zip(kel, ek):
         w["b"], w["s"] = w["b"] + e, w["s"] + e
     if kel[-1]["s"] > es["sureSn"] - 0.8:
-        raise SystemExit("HATA: konuşma video sonuna sığmıyor")
+        gecici.unlink(missing_ok=True)
+        raise SystemExit("HATA: konuşma video sonuna sığmıyor (seslendirme/<id>.wav değişmedi)")
+    wav_yaz(gecici, y, sr=sr, bit=16)
+    os.replace(gecici, wav)
 
     # 2) Müzik/efekt zamanları (bölüm sınırları vuruşa oturur)
     v = 60 / ham["bpm"]
