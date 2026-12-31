@@ -84,6 +84,19 @@ class TestLisans(unittest.TestCase):
             ("", False, False, False),
             ("---", False, False, False),
             ("All rights reserved", False, False, False),
+            # CC 4.0 tam adları ve karışık metinler
+            ("Attribution-ShareAlike 4.0 International", False, False, True),
+            ("Attribution-ShareAlike 4.0 International", True, True, True),
+            ("Attribution-NoDerivatives 4.0", False, False, False),
+            ("Attribution-NonCommercial 4.0", False, False, False),
+            ("Attribution-NonCommercial-ShareAlike 4.0", True, False, False),
+            ("CC BY-SA 4.0 / public domain", False, False, True),
+            ("Public domain; CC BY-ND 2.0", False, False, False),
+            ("Attribution 4.0 International", False, True, True),
+            ("Attribution-NonCommercial, 4.0", False, False, False),
+            ("CC BY (NC)", False, False, False),
+            ("CC BY-ND, 4.0", False, False, False),
+            ("CC BY-SA; public domain", False, False, True),
         ]
         for kisa, by_sa, bek_kabul, bek_atif in durumlar:
             with self.subTest(kisa=kisa, by_sa=by_sa):

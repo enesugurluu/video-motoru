@@ -385,12 +385,12 @@ def _vurus_onerileri(
 
 
 def _siradaki_komutlar(vid: str, an_degisti: bool = False) -> list[str]:
-    mp3_var = (PROJE_KOKU / "seslendirme" / f"{vid}.mp3").is_file()
+    kayit_var = any((PROJE_KOKU / "seslendirme" / f"{vid}{uz}").is_file() for uz in esitle.GIRDI_UZANTILARI)
     wav_var = (PROJE_KOKU / "seslendirme" / f"{vid}.wav").is_file()
     komutlar: list[str] = []
-    if mp3_var:
+    if kayit_var:
         komutlar.append(f".venv\\Scripts\\python -X utf8 araclar\\esitle.py {vid}")
-    if mp3_var or wav_var:
+    if kayit_var or wav_var:
         komutlar.append(f"npm run ses -- {vid} --ses seslendirme/{vid}.wav")
     else:
         komutlar.append(f"npm run ses -- {vid}")

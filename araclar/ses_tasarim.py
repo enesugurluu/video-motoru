@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -868,23 +869,31 @@ def main(argv: list[str] | None = None) -> int:
             if args.cikti_yolu
             else PROJE_KOKU / "public" / "ses" / "miks" / f"{video_id}.wav"
         )
-        wav_yaz(cikti_yolu, miks, sr=ORNEK_HIZI, bit=16)
-
         # 16-bit nicemlenmiş son sinyal üzerinde kesin ölçümler
         nicemli = np.clip(np.round(miks * 32767.0), -32768, 32767) / 32768.0
         son_lufs = lufs_olc(nicemli, ORNEK_HIZI)
         son_tp = true_peak_db(nicemli, ORNEK_HIZI)
         b_alt, b_orta, b_ust = _uc_bant_enerji_orani(nicemli, ORNEK_HIZI)
 
+        lufs_min = HEDEF_LUFS - LUFS_TOLERANS
+        lufs_maks = HEDEF_LUFS + LUFS_TOLERANS
+        hedefte = lufs_min <= son_lufs <= lufs_maks and son_tp <= HEDEF_TP_MAKS
+        # Ölçüm hedefteyse yazılır, değilse eski miks korunur. Geçici dosya, yarım kalan yazmaya karşıdır.
+        if hedefte:
+            gecici_yol = cikti_yolu.with_name(cikti_yolu.name + ".yeni.tmp")
+            try:
+                wav_yaz(gecici_yol, miks, sr=ORNEK_HIZI, bit=16)
+                os.replace(gecici_yol, cikti_yolu)
+            finally:
+                gecici_yol.unlink(missing_ok=True)
+
         print(
-            f"Ses yazıldı: {cikti_yolu} | Süre: {sure_sn:.2f} sn | Tarz: {tarz} ({bpm:.0f} BPM) | "
+            f"{'Ses yazıldı' if hedefte else 'Ses YAZILMADI (eski miks korundu)'}: {cikti_yolu} | Süre: {sure_sn:.2f} sn | Tarz: {tarz} ({bpm:.0f} BPM) | "
             f"LUFS: {son_lufs:.2f} | TP: {son_tp:.2f} dBTP | "
             f"Bantlar (20-150 / 150-2k / 2k-16k): {b_alt:.1f}% / {b_orta:.1f}% / {b_ust:.1f}%"
         )
 
-        lufs_min = HEDEF_LUFS - LUFS_TOLERANS
-        lufs_maks = HEDEF_LUFS + LUFS_TOLERANS
-        if not (lufs_min <= son_lufs <= lufs_maks) or son_tp > HEDEF_TP_MAKS:
+        if not hedefte:
             print(
                 f"HATA: Ölçüm hedef dışında (hedef: {HEDEF_LUFS:.1f}±{LUFS_TOLERANS:.1f} LUFS, "
                 f"TP <= {HEDEF_TP_MAKS:.1f} dBTP; ölçülen: {son_lufs:.2f} LUFS, {son_tp:.2f} dBTP).",

@@ -953,8 +953,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Kısa video motoru parça render aracı")
     ap.add_argument("--hedef", type=Path, default=None)
     alt = ap.add_subparsers(dest="komut", required=True)
-    for k in ("liste", "altyazi", "iz", "ses", "tam"):
+    for k in ("liste", "altyazi", "iz", "ses"):
         alt.add_parser(k, parents=[ortak]).add_argument("id")
+    p_t = alt.add_parser("tam", parents=[ortak])
+    p_t.add_argument("id")
+    p_t.add_argument("--arsiv-yoksay", action="store_true",
+                     help="arşiv görseli lisans/kayıt hatası olsa da render et")
     p_s = alt.add_parser("sahne", parents=[ortak])
     p_s.add_argument("id")
     p_s.add_argument("nolar", nargs="+", type=int)
@@ -1072,10 +1076,15 @@ def main(argv: list[str] | None = None) -> int:
             _an_hatirlat(vid)
         elif args.komut == "tam":
             toplam, _ = sahneleri_oku(vid)
+            # Telif güvenli görsel kuralının tek güvencesi: kayıtsız ya da değişmiş görselle render başlamaz.
+            arsiv_hata, arsiv_uyari = arsiv.sorunlar(vid)
+            if arsiv_hata and not args.arsiv_yoksay:
+                satirlar = "\n  ".join(arsiv_hata)
+                raise ParcaHata(f"Arşiv görseli sorunu, render başlamadı:\n  {satirlar}\n"
+                                f"Bilerek geçmek için: npm run parca -- tam {vid} --arsiv-yoksay")
             veri = altyazi.kur(vid)
             paket = paketi_al()
             kusurlu = _gorsel_denetim(paket, vid)
-            arsiv_hata, arsiv_uyari = arsiv.sorunlar(vid)
             sessiz = is_kl / "sessiz.mp4"
             _parca_render(paket, vid, sessiz, 0, toplam)
             jpegs = _iz_render(paket, vid, is_kl / "iz_tum", 0, toplam)
