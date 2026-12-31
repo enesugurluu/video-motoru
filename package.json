@@ -8,7 +8,7 @@
     "postinstall": "node araclar/kur.mjs",
     "studyo": "node node_modules/@remotion/cli/remotion-cli.js studio",
     "r": "node node_modules/@remotion/cli/remotion-cli.js",
-    "tip": "tsc --noEmit",
+    "tip": "node araclar/kur.mjs && tsc --noEmit",
     "icerik": ".venv\\Scripts\\python -X utf8 araclar/icerik.py",
     "parca": ".venv\\Scripts\\python -X utf8 araclar/parca.py",
     "altyazi": ".venv\\Scripts\\python -X utf8 araclar/altyazi_sayfa.py --ac",
@@ -22,24 +22,24 @@
     "efekt": ".venv-earshot\\Scripts\\python -X utf8 araclar/earshot_uret.py",
     "ffmpeg": "node araclar/ffmpeg.mjs",
     "denetle": ".venv\\Scripts\\python -X utf8 araclar/gorsel_denetle.py",
-    "test": ".venv\\Scripts\\python -X utf8 araclar/testleri_kos.py"
+    "test": "npm run tip && .venv\\Scripts\\python -X utf8 araclar/testleri_kos.py",
+    "kanca": ".venv\\Scripts\\python -X utf8 araclar/senaryo_denetle.py"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "6.0.1",
     "@fontsource/instrument-serif": "6.0.0",
-    "@fontsource/inter": "6.0.1",
     "@fontsource/jetbrains-mono": "6.0.1",
-    "@fontsource/newsreader": "6.0.2",
-    "@fontsource/oswald": "6.0.1",
-    "@remotion/captions": "4.0.552",
     "@remotion/cli": "4.0.552",
     "@remotion/effects": "4.0.552",
-    "@types/react": "19.3.4",
-    "@types/react-dom": "19.3.0",
+    "@remotion/renderer": "4.0.552",
     "ffmpeg-skill": "5.6.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.552",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
     "typescript": "5.9.3"
   }
 }
