@@ -424,6 +424,36 @@ class TestBolumVePort(unittest.TestCase):
                         self.assertFalse((kok / ".gecici").exists())
 
 
+class TestArsivKapisi(unittest.TestCase):
+    def _kos(self, argv: list[str]) -> tuple[int, str, mock.MagicMock]:
+        err = io.StringIO()
+        with (
+            mock.patch.object(parca, "sahneleri_oku", return_value=(30, [(0, 30)])),
+            mock.patch.object(parca.arsiv, "sorunlar", return_value=(["'x' arsiv.json içinde kayıtlı değil"], [])),
+            mock.patch.object(parca, "paketi_al", side_effect=RuntimeError("paket")) as paket,
+            mock.patch.object(parca.altyazi, "kur", return_value={}),
+            mock.patch.object(sys, "stderr", err),
+            mock.patch.object(sys, "stdout", io.StringIO()),
+        ):
+            try:
+                kod = parca.main(argv)
+            except RuntimeError:
+                kod = -1
+        return kod, err.getvalue(), paket
+
+    def test_arsiv_hatasi_render_baslatmaz(self) -> None:
+        kod, err, paket = self._kos(["tam", "ornek"])
+        self.assertEqual(kod, 1)
+        self.assertIn("Arşiv görseli sorunu", err)
+        self.assertIn("--arsiv-yoksay", err)
+        paket.assert_not_called()
+
+    def test_arsiv_yoksay_render_e_gecer(self) -> None:
+        kod, _, paket = self._kos(["tam", "ornek", "--arsiv-yoksay"])
+        self.assertEqual(kod, -1)
+        paket.assert_called_once()
+
+
 class TestBolunmusRender(unittest.TestCase):
     _tmp: tempfile.TemporaryDirectory[str]
     _kok: Path
