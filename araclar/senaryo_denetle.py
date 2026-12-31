@@ -77,7 +77,8 @@ def sozcukler(metin: str) -> list[str]:
 def _yazi_sade(ham: str) -> str:
     """HareketliYazi işaretlerini atar: *vurgu*, [eski>yeni] → yeni, \\n → boşluk."""
     ham = re.sub(r"\[[^\]>]*>([^\]]*)\]", r"\1", ham)
-    return re.sub(r"\s+", " ", ham.replace("\\n", " ").replace("*", "")).strip()
+    ham = re.sub(r"\\(['\"`])", r"\1", ham.replace("\\n", " "))
+    return re.sub(r"\s+", " ", ham.replace("*", "")).strip()
 
 
 def _bilesenleri_ac(blok: str, kod: str) -> str:
@@ -103,13 +104,13 @@ def ilk_sahne_yazilari(kod: str) -> list[str]:
     if not m:
         return []
     blok = _bilesenleri_ac(m.group(0), kod)
-    yazilar = [_yazi_sade(next(g for g in t if g)) for t in
-               re.findall(r"metin=(?:\{'((?:[^'\\]|\\.)*)'\}|\{\"((?:[^\"\\]|\\.)*)\"\}|\"([^\"]*)\")", blok)]
+    yazilar = [_yazi_sade(ham) for _, ham in
+               re.findall(r"metin=\{?\s*(['\"`])((?:(?!\1)[^\\]|\\.)*)\1", blok, re.S)]
     for liste in re.findall(r"kelimeler=\{\[(.*?)\]\}", blok, re.S):
-        tek = " ".join(re.findall(r"\[\s*'([^']*)'", liste))
+        tek = " ".join(ham for _, ham in re.findall(r"\[\s*(['\"`])((?:(?!\1)[^\\]|\\.)*)\1", liste))
         if tek:
             yazilar.append(_yazi_sade(tek))
-    return yazilar
+    return [y for y in yazilar if y]
 
 
 def ekran_denetle(satirlar: list[str]) -> list[tuple[str, int]]:
@@ -126,7 +127,7 @@ def main(argv: list[str]) -> int:
         if re.fullmatch(r"[a-z0-9][a-z0-9-]*", dosya) and video.is_file():
             satirlar = ilk_sahne_yazilari(video.read_text(encoding="utf-8"))
         else:
-            satirlar = [l.strip() for l in Path(dosya).read_text(encoding="utf-8").splitlines() if l.strip()]
+            satirlar = [y for l in Path(dosya).read_text(encoding="utf-8").splitlines() if (y := _yazi_sade(l))]
         if not satirlar:
             print(f"DENETLENEMEDİ: {dosya} içinde okunabilen ekran yazısı yok. Yazıları satır satır bir dosyaya koyup onu ver.")
             return 2

@@ -74,6 +74,25 @@ class TestEkranYazisi(unittest.TestCase):
         )
         self.assertEqual(sd.ilk_sahne_yazilari(kod), ["MONOPOLY", "EV SAHİPLERİ"])
 
+    def test_yazim_bicimleri(self) -> None:
+        for oz, beklenen in (
+            ("metin={'1925\\'TE\\nEYFEL\\'İ SATTI'}", ["1925'TE EYFEL'İ SATTI"]),
+            ("metin='TEK TIRNAK'", ["TEK TIRNAK"]),
+            ("metin={`TERS TIRNAK`}", ["TERS TIRNAK"]),
+            ("metin=\"EYFEL'İ SATTI\"", ["EYFEL'İ SATTI"]),
+            ("metin=\"\"", []),
+            ("kelimeler={[[\"PİL\", 0.1], [\"YOK\", 0.7]]}", ["PİL YOK"]),
+        ):
+            with self.subTest(oz=oz):
+                self.assertEqual(sd.ilk_sahne_yazilari(f"<Sahne bas={{0}} son={{2}}><Yazi {oz} /></Sahne>"), beklenen)
+
+    def test_dosyada_isaretler_sayilmaz(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            yol = Path(d) / "ekran.txt"
+            yol.write_text("BİR HATA [HER ŞEYİ>TEK PARÇA] *YENİLER*\n", "utf-8")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(sd.main(["ekran", str(yol)]), 0)
+
     def test_yazi_bulunamazsa_tamam_denmez(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             yol = Path(d) / "bos.txt"
