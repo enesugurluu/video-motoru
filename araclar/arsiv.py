@@ -138,17 +138,27 @@ def lisans_denetle(kisa_ad: str, by_sa_kabul: bool = False) -> tuple[bool, bool,
     if not ham:
         return False, False, "lisans boş"
     norm = re.sub(r"[\s_/\-]+", " ", ham.lower()).strip()
+    # CC 4.0'ın tam adları ("Attribution-ShareAlike", "NoDerivatives", "NonCommercial") kısa koda çevrilir;
+    # yoksa "attribution sharealike" düz BY sanılır.
+    norm = re.sub(r"\bshare ?alike\b", "sa", norm)
+    norm = re.sub(r"\bno ?deriv(?:s|atives?|ative works)?\b", "nd", norm)
+    norm = re.sub(r"\bnon ?commercial\b", "nc", norm)
     parcalar = norm.split()
     if not parcalar:
         return False, False, f"bilinmeyen lisans: {ham}"
     kume = set(parcalar)
 
-    if "nc" in kume or "noncommercial" in norm:
+    # Ret kuralları kamu malı kuralından önce: "CC BY-SA 4.0 / public domain" kamu malı sayılmasın.
+    if "nc" in kume:
         return False, False, "ticari kullanım yasak (NC)"
-    if "nd" in kume or "noderivs" in norm:
+    if "nd" in kume:
         return False, False, "değiştirme yasak (ND)"
     if "gfdl" in kume or "gnu free documentation" in norm:
         return False, False, "GFDL desteklenmiyor"
+    if "sa" in kume and ("by" in kume or "attribution" in kume):
+        if by_sa_kabul:
+            return True, True, "CC BY-SA (onaylı)"
+        return False, True, "BY-SA paylaşım koşulu (--by-sa-kabul gerekir)"
 
     if (
         "public domain" in norm
@@ -162,11 +172,6 @@ def lisans_denetle(kisa_ad: str, by_sa_kabul: bool = False) -> tuple[bool, bool,
         or parcalar[0] in ("pd", "pdm")
     ):
         return True, False, "kamu malı / CC0"
-
-    if "by" in kume and "sa" in kume:
-        if by_sa_kabul:
-            return True, True, "CC BY-SA (onaylı)"
-        return False, True, "BY-SA paylaşım koşulu (--by-sa-kabul gerekir)"
 
     if ("cc" in kume and "by" in kume) or parcalar[0] == "attribution":
         return True, True, "atıf gerekli"
