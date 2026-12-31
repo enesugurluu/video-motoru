@@ -96,9 +96,14 @@ def main() -> int:
     bosluk_dogrula(es.get("bosluk", []), len(kel))
     wav = PROJE_KOKU / f"seslendirme/{vid}.wav"
     gecici = wav.with_name(wav.name + ".yeni.tmp")
-    subprocess.run([str(FF / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(girdi),
-                    "-ar", "48000", "-ac", "1", "-f", "wav", str(gecici)], cwd=FF, check=True)
-    x, sr = wav_oku(gecici)
+    try:
+        subprocess.run([str(FF / "ffmpeg.exe"), "-y", "-v", "error", "-i", str(girdi),
+                        "-ar", "48000", "-ac", "1", "-f", "wav", str(gecici)], cwd=FF, check=True)
+        x, sr = wav_oku(gecici)
+    except (subprocess.CalledProcessError, ValueError) as e:
+        raise SystemExit(f"HATA: {girdi.name} okunamadı (seslendirme/{vid}.wav değişmedi): {e}") from e
+    finally:
+        gecici.unlink(missing_ok=True)
     x = x.reshape(len(x), -1)
     parcalar, son, ek = [], 0, [0.0] * len(kel)
     f = np.linspace(0, 1, int(sr * 0.008))[:, None]
@@ -115,7 +120,6 @@ def main() -> int:
     for w, e in zip(kel, ek):
         w["b"], w["s"] = w["b"] + e, w["s"] + e
     if kel[-1]["s"] > es["sureSn"] - 0.8:
-        gecici.unlink(missing_ok=True)
         raise SystemExit("HATA: konuşma video sonuna sığmıyor (seslendirme/<id>.wav değişmedi)")
     wav_yaz(gecici, y, sr=sr, bit=16)
     os.replace(gecici, wav)
