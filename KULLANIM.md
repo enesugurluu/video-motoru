@@ -10,7 +10,7 @@ Komutlar depo klasöründe, PowerShell'de çalıştırılır. `<ad>` videonun kl
 | `src/videolar/<ad>/Video.tsx` | Videonun sahneleri |
 | `src/videolar/<ad>/esitleme.json` | Süre ve sahneleri konuşmaya bağlayan noktalar |
 | `src/videolar/<ad>/ses.json` | Müzik ve efektler |
-| `seslendirme/<ad>.mp3`, `<ad>.zaman.json` | Seslendirme ve sözcük zamanları (isteğe bağlı) |
+| `seslendirme/<ad>.mp3` (ya da `.flac`, `.m4a`), `<ad>.zaman.json` | Seslendirme ve sözcük zamanları (isteğe bağlı) |
 | `altyazi/<ad>.txt` | Altyazı metni (araç oluşturur) |
 | `senaryolar/<ad>.sahne.json` | Storyboard (isteğe bağlı) |
 | `public/ses/miks/<ad>.wav` | Üretilen ses miksi |
@@ -179,6 +179,7 @@ npm run ses-oneri -- <ad> --vurus
 - "Karar verilemedi": görüntüde karşılaştırmaya yetecek belirgin hareket yok. Uyum iyi ya da kötü demek değildir.
 - `npm run ses-oneri -- <ad>` efektleri yazı hareketlerine ve sahne başlarına eşitleyecek zamanları gösterir. Sonuna `--yaz` eklersen yedek alıp yalnız o sayıları `ses.json` içinde değiştirir ve sıradaki komutları yazar.
 - Ölçüm sesin güzel olduğunu göstermez; son karar kulağının.
+- `npm run ses` ölçüm hedef dışındaysa (−14 LUFS ±0,7, tepe −1,2 dBTP) yeni miksi yazmaz; eski miks olduğu gibi kalır.
 
 ## Bitmiş videoyu düzenleme
 
@@ -203,7 +204,7 @@ npm run ses-oneri -- <ad> --vurus
 
 Motor ses üretmez. İstediğin araçla kaydedip iki dosya koy:
 
-- `seslendirme/<ad>.mp3`
+- `seslendirme/<ad>.mp3` (ya da `.flac`, `.m4a`). Kaydını `<ad>.wav` adıyla koyma: `esitle.py` o dosyayı üretir ve üstüne yazar.
 - `seslendirme/<ad>.zaman.json`: her sözcüğün başı (`b`) ve sonu (`s`), saniye
 
 ```json
@@ -221,7 +222,8 @@ npm run ses -- <ad> --ses seslendirme/<ad>.wav
 
 - `sureSn`: videonun süresi.
 - `capa`: `[sahnedeki saniye, videodaki saniye]` çiftleri. `[0, 0]` ile başlar, son çift `ses.json` süresi ile `sureSn` olur. Aradaki çiftler görüntüyü konuşmaya uydurur.
-- `bosluk`: `[sözcük sırası, saniye]`; o sözcükten sonra konuşmaya sessizlik ekler. Sıra 0'dan başlar.
+- `bosluk`: `[sözcük sırası, saniye]`; o sözcükten sonra konuşmaya sessizlik ekler. Sıra 0'dan başlar, küçükten büyüğe yazılır; son sözcükten sonra boşluk olmaz.
+- Konuşma videoya sığmazsa ya da çapalar hatalıysa `seslendirme/<ad>.wav` değişmez.
 
 ## Altyazı
 
@@ -244,6 +246,8 @@ Altyazı seslendirmesi olan videoda çalışır ve başta kapalıdır.
 | Yalnız 3. sahneyi yenile | `npm run parca -- sahne <ad> 3` |
 | Saniye aralığını yenile | `npm run parca -- aralik <ad> 26.5-34.2` |
 | Değişen yerleri kendisi bulsun | `npm run parca -- degisen <ad>` |
+
+`tam`, arşiv görseli kayıtsızsa ya da dosyası değişmişse render'a başlamaz ve sorunu yazar. Bilerek geçmek için sonuna `--arsiv-yoksay` ekle.
 
 Parça render önceki videoyu `cikti/.yedek/` içine alır (video başına son 3 kopya). Birleştirme denetimden geçmezse eski video olduğu gibi kalır.
 
@@ -347,6 +351,18 @@ Gerçek ülke sınırlarını çizer: kamera gezer, ülke boyanır, rota ilerler
 - Üstte yazı varsa `odak={[0.5, 0.62]}` haritayı aşağı alır. Yazıyı açık karanın üstüne koyma; koyu tema ya da levha kullan.
 - Kutup bölgeleri büyük görünür (Mercator); ülke alanlarını karşılaştırmak için kullanma. Antarktika yoktur.
 - Sınırlar Natural Earth'ün fiilî durum haritasıdır; Kırım Ukrayna içinde, KKTC ayrı gösterilir. Tartışmalı sınırları konu eden videoda haritayı kaynakla karşılaştır.
+
+## Kanca ve ekran yazısı denetimi
+
+| İş | Komut |
+|---|---|
+| Açılış cümlelerini puanla | `npm run kanca -- hook senaryolar/<ad>-kancalar.txt` |
+| İlk sahnenin ekran yazıları en çok 6 sözcük mü | `npm run kanca -- ekran <ad>` |
+| Satır satır ekran yazısı dosyası | `npm run kanca -- ekran <dosya>` |
+| Senaryonun ritmi | `npm run kanca -- ritim senaryolar/<ad>.txt 40` |
+
+- `hook`: her satır bir aday açılış. Selamlama ("merhaba", "selam"), "bugün" ve "bu videoda" kural dışıdır. En iyi aday zayıfsa ya da kural dışıysa çıkış kodu 1'dir.
+- `ekran`: `*vurgu*` ve `[eski>yeni]` işaretleri atılarak sayılır; 6 sözcüğü aşan yazı hata verir.
 
 ## Kanca denemesi
 
